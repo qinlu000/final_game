@@ -15,6 +15,7 @@ public:
         Object->Position = position;
         Object->Scale = glm::vec3(0.1f, 0.1f, 0.4f); // Longer in Z
         Object->Color = glm::vec3(1.0f, 0.2f, 0.2f); // Red Neon
+        Object->EmissiveBoost = 0.8f;
         
         // Orient projectile to face direction
         // (Simplified: assuming direction is roughly horizontal or we just trust the particle)

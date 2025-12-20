@@ -13,6 +13,22 @@ This project uses the following libraries:
 
 The `CMakeLists.txt` is configured to **automatically download** these dependencies using `FetchContent`. 
 
+## Gameplay
+*   **WASD**: Move / turn tank
+*   **IJKL**: Aim turret and barrel
+*   **SPACE**: Shoot
+*   **ENTER**: Start
+*   **R**: Restart after game over
+
+### Pickups
+*   **Green**: Restore health
+*   **Yellow**: Speed boost (temporary)
+
+### Core Features
+*   Wave-based enemy spawns and scoring
+*   Neon emissive glow + fresnel edge highlight
+*   Animated scanline floor grid + HDR/Bloom
+
 ### How to Build
 1.  Open this folder in a terminal.
 2.  Run configuration:

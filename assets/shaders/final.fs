@@ -16,7 +16,7 @@ void main()
     // Additive blending
     hdrColor += bloomColor; 
     
-    // Tone mapping (Reinhard or exposure)
+    // Tone mapping (exposure)
     vec3 result = vec3(1.0) - exp(-hdrColor * exposure);
     
     // Gamma correction       

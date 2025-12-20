@@ -13,17 +13,26 @@
 #include "Enemy.h"
 
 #include <iostream>
+#include <random>
+#include <string>
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 void mouse_callback(GLFWwindow* window, double xpos, double ypos);
 void scroll_callback(GLFWwindow* window, double xoffset, double yoffset);
 void processInput(GLFWwindow *window);
 void InitBloomFBOs(int width, int height);
+void CheckCollisions(Tank& player, std::vector<Enemy*>& enemies);
 
 // settings
 unsigned int SCR_WIDTH = 1200;
 unsigned int SCR_HEIGHT = 800;
 bool g_Resized = false;
+bool g_RestartRequested = false;
+
+// --- Game State ---
+enum GameState { MENU, GAME };
+GameState state = MENU;
+float g_MouseDeltaX = 0.0f;
 
 // camera
 Camera camera(glm::vec3(0.0f, 5.0f, 10.0f));
@@ -41,6 +50,82 @@ unsigned int colorBuffers[2] = {0, 0};
 unsigned int rboDepth = 0;
 unsigned int pingpongFBO[2] = {0, 0};
 unsigned int pingpongColorbuffers[2] = {0, 0};
+
+struct Pickup {
+    enum Type { HEALTH, SPEED };
+    GameObject* Object = nullptr;
+    Type PickupType = HEALTH;
+    float LifeTime = 0.0f;
+};
+
+void SpawnWave(std::vector<Enemy*>& enemies, int waveIndex, std::mt19937& rng) {
+    std::uniform_real_distribution<float> angleDist(0.0f, 6.283185f);
+    std::uniform_real_distribution<float> radiusDist(12.0f, 20.0f + waveIndex * 2.0f);
+
+    int count = 3 + waveIndex * 2;
+    for (int i = 0; i < count; ++i) {
+        float angle = angleDist(rng);
+        float radius = radiusDist(rng);
+        glm::vec3 pos(radius * cos(angle), 0.0f, radius * sin(angle));
+        enemies.push_back(new Enemy(pos));
+    }
+}
+
+void SpawnPickup(std::vector<Pickup>& pickups, glm::vec3 pos, Pickup::Type type) {
+    Pickup pickup;
+    pickup.PickupType = type;
+    pickup.LifeTime = 12.0f;
+    pickup.Object = new GameObject(GameObject::CYLINDER);
+    pickup.Object->Position = pos + glm::vec3(0.0f, 0.6f, 0.0f);
+    pickup.Object->Scale = glm::vec3(0.3f, 0.2f, 0.3f);
+    pickup.Object->Rotation = glm::vec3(90.0f, 0.0f, 0.0f);
+    pickup.Object->EmissiveBoost = 0.8f;
+    if (type == Pickup::HEALTH) {
+        pickup.Object->Color = glm::vec3(0.2f, 1.0f, 0.2f);
+    } else {
+        pickup.Object->Color = glm::vec3(1.0f, 0.8f, 0.1f);
+    }
+    pickups.push_back(pickup);
+}
+
+void TrySpawnPickup(std::vector<Pickup>& pickups, glm::vec3 pos, std::mt19937& rng) {
+    std::uniform_real_distribution<float> chanceDist(0.0f, 1.0f);
+    if (chanceDist(rng) > 0.35f) return;
+
+    std::uniform_int_distribution<int> typeDist(0, 1);
+    Pickup::Type type = (typeDist(rng) == 0) ? Pickup::HEALTH : Pickup::SPEED;
+    SpawnPickup(pickups, pos, type);
+}
+
+void UpdatePickups(std::vector<Pickup>& pickups, Tank& player, float deltaTime) {
+    for (int i = 0; i < pickups.size(); ++i) {
+        Pickup& pickup = pickups[i];
+        if (!pickup.Object) continue;
+
+        pickup.LifeTime -= deltaTime;
+        pickup.Object->Rotation.y += 90.0f * deltaTime;
+        pickup.Object->Position.y = 0.6f + sin(glfwGetTime() * 2.0f) * 0.1f;
+
+        float dist = glm::length(pickup.Object->Position - player.Root->Position);
+        if (dist < 1.5f) {
+            if (pickup.PickupType == Pickup::HEALTH) {
+                player.Heal(25);
+            } else {
+                player.ApplySpeedBoost(6.0f, 1.8f);
+            }
+            delete pickup.Object;
+            pickups.erase(pickups.begin() + i);
+            i--;
+            continue;
+        }
+
+        if (pickup.LifeTime <= 0.0f) {
+            delete pickup.Object;
+            pickups.erase(pickups.begin() + i);
+            i--;
+        }
+    }
+}
 
 void InitBloomFBOs(int width, int height) {
     // 1. Delete if existing
@@ -96,8 +181,40 @@ void InitBloomFBOs(int width, int height) {
     }
 }
 
+void CheckCollisions(Tank& player, std::vector<Enemy*>& enemies) {
+    // 1. Enemy Projectiles hitting Player
+    for (auto enemy : enemies) {
+        for (auto p : enemy->Projectiles) {
+            if (p->IsActive) {
+                float dist = glm::length(p->Object->Position - player.Root->Position);
+                // Player radius approx 1.5
+                if (dist < 2.0f) {
+                    player.TakeDamage(10);
+                    p->IsActive = false;
+                    std::cout << "Player Hit! Health: " << player.Health << std::endl;
+                }
+            }
+        }
+    }
+
+    // 2. Player Projectiles hitting Enemies
+    for (auto p : player.Projectiles) {
+        if (!p->IsActive) continue;
+        for (auto enemy : enemies) {
+            if (!enemy->IsAlive) continue;
+            float dist = glm::length(p->Object->Position - enemy->Root->Position);
+            // Enemy radius approx 1.5
+            if (dist < 2.5f) {
+                 enemy->TakeDamage(25.0f); // 4 shots to kill
+                 p->IsActive = false;
+            }
+        }
+    }
+}
+
 int main()
 {
+    // ... (Init) ...
     // glfw: initialize and configure
     glfwInit();
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
@@ -130,48 +247,25 @@ int main()
 
     Tank playerTank;
     std::vector<Enemy*> enemies;
-    enemies.push_back(new Enemy(glm::vec3(10.0f, 0.0f, -10.0f)));
-    enemies.push_back(new Enemy(glm::vec3(-10.0f, 0.0f, -15.0f)));
-    enemies.push_back(new Enemy(glm::vec3(0.0f, 0.0f, -25.0f)));
-    enemies.push_back(new Enemy(glm::vec3(15.0f, 0.0f, 10.0f)));
-
-    // Shadow Map FBO (Fixed size, high res)
-    unsigned int depthMapFBO;
-    glGenFramebuffers(1, &depthMapFBO);
-    const unsigned int SHADOW_WIDTH = 2048, SHADOW_HEIGHT = 2048;
-    unsigned int depthMap;
-    glGenTextures(1, &depthMap);
-    glBindTexture(GL_TEXTURE_2D, depthMap);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT, SHADOW_WIDTH, SHADOW_HEIGHT, 0, GL_DEPTH_COMPONENT, GL_FLOAT, NULL);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
-    float borderColor[] = { 1.0, 1.0, 1.0, 1.0 };
-    glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, borderColor);
-    
-    glBindFramebuffer(GL_FRAMEBUFFER, depthMapFBO);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthMap, 0);
-    glDrawBuffer(GL_NONE);
-    glReadBuffer(GL_NONE);
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    std::vector<Pickup> pickups;
+    std::mt19937 rng(std::random_device{}());
+    int score = 0;
+    int waveIndex = 1;
+    bool waveActive = false;
+    float waveCooldown = 0.0f;
+    float hudTimer = 0.0f;
 
     // Initialize Bloom FBOs
     InitBloomFBOs(SCR_WIDTH, SCR_HEIGHT);
 
     Shader shaderBlur("assets/shaders/screen.vs", "assets/shaders/blur.fs");
     Shader shaderBloomFinal("assets/shaders/screen.vs", "assets/shaders/final.fs");
-    Shader simpleDepthShader("assets/shaders/depth.vs", "assets/shaders/depth.fs");
-
     shaderBlur.use();
     shaderBlur.setInt("image", 0);
     shaderBloomFinal.use();
     shaderBloomFinal.setInt("scene", 0);
     shaderBloomFinal.setInt("bloomBlur", 1);
     shaderBloomFinal.setFloat("exposure", 1.0f); 
-
-    lightingShader.use();
-    lightingShader.setInt("shadowMap", 5);
 
     unsigned int quadVAO = 0;
     unsigned int quadVBO;
@@ -207,65 +301,121 @@ int main()
         lastFrame = currentFrame;
 
         processInput(window);
-        playerTank.ProcessKeyboard(window, deltaTime);
-        playerTank.Update(deltaTime); 
 
-        for (auto enemy : enemies) {
-            enemy->Update(playerTank.Root->Position, deltaTime);
+        // --- Logic Update ---
+        if (state == MENU) {
+            // Static Camera (Paused/Standby)
+            // Just set it to a fixed nice angle
+            camera.Position = glm::vec3(0.0f, 6.0f, 12.0f);
+            camera.Pitch = -25.0f;
+            camera.Yaw = -90.0f;
+            camera.SyncVectors();
             
-            for (auto p : enemy->Projectiles) {
-                if (p->IsActive) {
-                    float dist = glm::length(p->Object->Position - playerTank.Root->Position);
-                    if (dist < 2.0f) {
-                        playerTank.TakeDamage(10);
-                        p->IsActive = false;
-                        std::cout << "Player Hit! Health: " << playerTank.Health << std::endl;
+            // Do NOT update tank or enemies (Pause)
+        }
+        else if (state == GAME) {
+            if (playerTank.Health > 0) {
+                playerTank.ProcessKeyboard(window, deltaTime); 
+                playerTank.Update(deltaTime);
+                
+                // Update Enemies
+                for(auto enemy : enemies) {
+                     enemy->Update(playerTank.Root->Position, deltaTime); 
+                }
+                
+                // Collisions
+                CheckCollisions(playerTank, enemies);
+
+                // Drops and score
+                for (auto enemy : enemies) {
+                    if (!enemy->IsAlive && !enemy->HasDroppedPickup) {
+                        score += 100;
+                        TrySpawnPickup(pickups, enemy->Root->Position, rng);
+                        enemy->HasDroppedPickup = true;
                     }
                 }
-            }
 
-            for (auto p : playerTank.Projectiles) {
-                if (p->IsActive && enemy->CheckCollision(p->Object->Position)) {
-                    enemy->TakeDamage(1.0f);
-                    p->IsActive = false;
+                UpdatePickups(pickups, playerTank, deltaTime);
+
+                // Cleanup dead enemies with no active projectiles
+                for (int i = 0; i < enemies.size(); ++i) {
+                    if (!enemies[i]->IsAlive && enemies[i]->Projectiles.empty()) {
+                        delete enemies[i];
+                        enemies.erase(enemies.begin() + i);
+                        i--;
+                    }
+                }
+
+                int aliveCount = 0;
+                for (auto enemy : enemies) {
+                    if (enemy->IsAlive) aliveCount++;
+                }
+                if (waveActive && aliveCount == 0) {
+                    waveActive = false;
+                    waveCooldown = 3.0f;
+                    waveIndex++;
+                }
+                if (!waveActive) {
+                    waveCooldown -= deltaTime;
+                    if (waveCooldown <= 0.0f) {
+                        SpawnWave(enemies, waveIndex, rng);
+                        waveActive = true;
+                        waveCooldown = 0.0f;
+                    }
+                }
+                
+                // Rigid Follow Camera (Simplest & Effective)
+                // 1. Force Camera to stay behind tank
+                camera.AngleAroundPlayer = 0.0f; 
+                camera.Pitch = -15.0f;
+                camera.UpdateTPS(playerTank.Root->Position, playerTank.Root->Rotation.y);
+                
+                // 2. Mouse Controls Turret (Not Camera)
+                // Use global delta from mouse_callback
+                playerTank.Turret->Rotation.y -= g_MouseDeltaX * 0.1f; // Sensitivity
+                g_MouseDeltaX = 0.0f; // Reset per frame
+            } else {
+                if (glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS) {
+                    g_RestartRequested = true;
                 }
             }
         }
-        
-        if (playerTank.Health <= 0) {
-            std::cout << "GAME OVER" << std::endl;
-            glfwSetWindowShouldClose(window, true);
+
+        if (g_RestartRequested) {
+            g_RestartRequested = false;
+            playerTank.Reset();
+            for (auto enemy : enemies) delete enemy;
+            enemies.clear();
+            for (auto& pickup : pickups) {
+                delete pickup.Object;
+            }
+            pickups.clear();
+            score = 0;
+            waveIndex = 1;
+            waveActive = false;
+            waveCooldown = 0.0f;
+            state = GAME;
         }
 
-        glm::mat4 lightProjection, lightView;
-        glm::mat4 lightSpaceMatrix;
-        float near_plane = 1.0f, far_plane = 50.0f;
-        glm::vec3 lightPos = playerTank.Root->Position + glm::vec3(5.0f, 20.0f, 5.0f); 
-        
-        lightProjection = glm::ortho(-40.0f, 40.0f, -40.0f, 40.0f, near_plane, far_plane);
-        lightView = glm::lookAt(lightPos, lightPos + glm::vec3(-0.2f, -1.0f, -0.3f), glm::vec3(0.0, 1.0, 0.0));
-        lightSpaceMatrix = lightProjection * lightView;
-        
-        simpleDepthShader.use();
-        simpleDepthShader.setMat4("lightSpaceMatrix", lightSpaceMatrix);
-
-        glViewport(0, 0, SHADOW_WIDTH, SHADOW_HEIGHT);
-        glBindFramebuffer(GL_FRAMEBUFFER, depthMapFBO);
-            glClear(GL_DEPTH_BUFFER_BIT);
-            playerTank.Draw(simpleDepthShader);
-            for(auto enemy : enemies) enemy->Draw(simpleDepthShader);
-            Geometry::renderPlane();
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-
-        glViewport(0, 0, SCR_WIDTH, SCR_HEIGHT);
+        hudTimer += deltaTime;
+        if (hudTimer > 0.25f) {
+            hudTimer = 0.0f;
+            char title[256];
+            if (state == MENU) {
+                snprintf(title, sizeof(title), "Neon Tank Arena - Press ENTER to Start");
+            } else if (playerTank.Health > 0) {
+                snprintf(title, sizeof(title), "Neon Tank Arena | HP: %d | Score: %d | Wave: %d", playerTank.Health, score, waveIndex);
+            } else {
+                snprintf(title, sizeof(title), "GAME OVER - Press R to Restart | Score: %d | Wave: %d", score, waveIndex);
+            }
+            glfwSetWindowTitle(window, title);
+        }
 
         glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         
         lightingShader.use();
-        lightingShader.setMat4("lightSpaceMatrix", lightSpaceMatrix);
-        glActiveTexture(GL_TEXTURE5);
-        glBindTexture(GL_TEXTURE_2D, depthMap);
+        lightingShader.setFloat("time", currentFrame);
         
         lightingShader.setVec3("viewPos", camera.Position);
         lightingShader.setVec3("dirLight.direction", -0.2f, -1.0f, -0.3f);
@@ -274,7 +424,7 @@ int main()
         lightingShader.setVec3("dirLight.specular", 0.5f, 0.5f, 0.5f);
 
         int activeLights = 0;
-        int maxLights = 16;
+        int maxLights = 6;
         
         // Player Projectile Lights (Optimized strings)
         for(int i=0; i < playerTank.Projectiles.size() && activeLights < maxLights; i++) {
@@ -305,37 +455,6 @@ int main()
             }
         }
         
-        // Enemy Projectile Lights
-        for(auto enemy : enemies) {
-             if(activeLights >= maxLights) break;
-             for(auto p : enemy->Projectiles) {
-                if(p->IsActive && activeLights < maxLights) {
-                    snprintf(uniformName, sizeof(uniformName), "pointLights[%d].position", activeLights);
-                    lightingShader.setVec3(uniformName, p->Object->Position);
-                    
-                    snprintf(uniformName, sizeof(uniformName), "pointLights[%d].ambient", activeLights);
-                    lightingShader.setVec3(uniformName, 0.1f, 0.05f, 0.0f);
-                    
-                    snprintf(uniformName, sizeof(uniformName), "pointLights[%d].diffuse", activeLights);
-                    lightingShader.setVec3(uniformName, 0.8f, 0.4f, 0.0f); 
-                    
-                    snprintf(uniformName, sizeof(uniformName), "pointLights[%d].specular", activeLights);
-                    lightingShader.setVec3(uniformName, 1.0f, 0.5f, 0.0f);
-                    
-                    snprintf(uniformName, sizeof(uniformName), "pointLights[%d].constant", activeLights);
-                    lightingShader.setFloat(uniformName, 1.0f);
-                    
-                    snprintf(uniformName, sizeof(uniformName), "pointLights[%d].linear", activeLights);
-                    lightingShader.setFloat(uniformName, 0.09f);
-                    
-                    snprintf(uniformName, sizeof(uniformName), "pointLights[%d].quadratic", activeLights);
-                    lightingShader.setFloat(uniformName, 0.032f);
-                    
-                    activeLights++;
-                }
-             }
-        }
-        
         lightingShader.setInt("activePointLights", activeLights);
 
         glm::vec3 tankPos = playerTank.Root->Position;
@@ -361,8 +480,12 @@ int main()
         lightingShader.setBool("isFloor", false);
         playerTank.Draw(lightingShader);
         for(auto enemy : enemies) enemy->Draw(lightingShader);
+        for (auto& pickup : pickups) {
+            if (pickup.Object) pickup.Object->Draw(lightingShader);
+        }
         
         lightingShader.setBool("isFloor", true);
+        lightingShader.setFloat("emissiveBoost", 0.0f);
         glm::mat4 model = glm::mat4(1.0f);
         model = glm::translate(model, glm::vec3(0.0f, -0.51f, 0.0f)); 
         lightingShader.setMat4("model", model);
@@ -372,7 +495,7 @@ int main()
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
         bool horizontal = true, first_iteration = true;
-        unsigned int amount = 10;
+        unsigned int amount = 6;
         shaderBlur.use();
         for (unsigned int i = 0; i < amount; i++)
         {
@@ -391,6 +514,8 @@ int main()
 
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         shaderBloomFinal.use();
+        shaderBloomFinal.setFloat("exposure", 1.0f); // Make sure exposure is set
+
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, colorBuffers[0]);
         glActiveTexture(GL_TEXTURE1);
@@ -414,6 +539,19 @@ void processInput(GLFWwindow *window)
 {
     if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
         glfwSetWindowShouldClose(window, true);
+
+// In processInput, handle MENU transition
+    if (state == MENU) {
+        if (glfwGetKey(window, GLFW_KEY_ENTER) == GLFW_PRESS) {
+            state = GAME;
+            // Initialize TPS Camera
+            camera.AngleAroundPlayer = 0.0f; // Reset Mouse Offset
+            camera.Pitch = -15.0f;
+            // Force an initial update to 'snap' the camera
+            // (We can't call UpdateTPS here easily without Tank pos, 
+            // but the first frame of Game Loop will handle it)
+        }
+    }
 }
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height)
@@ -442,7 +580,12 @@ void mouse_callback(GLFWwindow* window, double xposIn, double yposIn)
     lastX = xpos;
     lastY = ypos;
 
-    camera.ProcessMouseMovement(xoffset, yoffset);
+    if (state == MENU) {
+        camera.ProcessMouseMovement(xoffset, yoffset);
+    } 
+    else if (state == GAME) {
+        g_MouseDeltaX += xoffset;
+    }
 }
 
 void scroll_callback(GLFWwindow* window, double xoffset, double yoffset)

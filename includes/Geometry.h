@@ -185,12 +185,12 @@ private:
 };
 
 // Define static members
-unsigned int Geometry::cubeVAO = 0;
-unsigned int Geometry::cubeVBO = 0;
-unsigned int Geometry::cylinderVAO = 0;
-unsigned int Geometry::cylinderVBO = 0;
-unsigned int Geometry::planeVAO = 0;
-unsigned int Geometry::planeVBO = 0;
-unsigned int Geometry::cylinderIndexCount = 0;
+inline unsigned int Geometry::cubeVAO = 0;
+inline unsigned int Geometry::cubeVBO = 0;
+inline unsigned int Geometry::cylinderVAO = 0;
+inline unsigned int Geometry::cylinderVBO = 0;
+inline unsigned int Geometry::planeVAO = 0;
+inline unsigned int Geometry::planeVBO = 0;
+inline unsigned int Geometry::cylinderIndexCount = 0;
 
 #endif

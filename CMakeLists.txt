@@ -29,39 +29,14 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(glm)
 
-# --- Dependency: GLAD ---
-# We use a cmake-helper for glad or a simplified repo since official glad is a generator.
-# Using a reliable mirror or pre-generated repo for common profiles (Core 3.3 or 4.1)
-message(STATUS "Fetching GLAD...")
-FetchContent_Declare(
-    glad
-    GIT_REPOSITORY https://github.com/Dav1dde/glad.git
-    GIT_TAG        v2.0.4
-)
-# GLAD usually needs to be installed or configured, but let's see if we can just include it
-# If this fails, we might need to manually generate glad files, but let's try this standard repo first.
-# Actually, the Dav1dde/glad repo is the generator, not the source. 
-# A better approach for a coding assignment is to use a pre-generated glad fork or generate it.
-# Let's switch to using a pre-generated GLAD for OpenGL 3.3 Core which is standard.
-FetchContent_Declare(
-    glad_pregen
-    GIT_REPOSITORY https://github.com/Startcode/glad-cmake.git
-    GIT_TAG        master 
-)
-# Note: If this fails, I will instruct the user to provide glad.c/glad.h
-FetchContent_MakeAvailable(glad_pregen)
-
-
 # --- Sources ---
 file(GLOB_RECURSE SOURCES "src/*.cpp" "src/*.c")
-# Only include glad.c if it's not provided by the library target
-# The 'glad-cmake' repo typically provides a 'glad' target.
 
 # --- Executable ---
-add_executable(NeonTankArena src/main.cpp)
+add_executable(NeonTankArena ${SOURCES})
 
 # --- Linking ---
-target_link_libraries(NeonTankArena PRIVATE glfw glm glad)
+target_link_libraries(NeonTankArena PRIVATE glfw glm)
 
 # --- Include Directories ---
 # Public headers live in the local includes/ directory.

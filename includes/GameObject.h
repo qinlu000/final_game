@@ -14,6 +14,7 @@ public:
     glm::vec3 Rotation; // Euler angles in degrees
     glm::vec3 Scale;
     glm::vec3 Color;    // Neon color
+    float EmissiveBoost;
 
     // Hierarchy
     GameObject* Parent;
@@ -24,9 +25,15 @@ public:
     ShapeType Shape;
 
     GameObject(ShapeType shape = EMPTY) 
-        : Position(0.0f), Rotation(0.0f), Scale(1.0f), Color(1.0f), Parent(nullptr), Shape(shape) {}
+        : Position(0.0f),
+          Rotation(0.0f),
+          Scale(1.0f),
+          Color(1.0f),
+          EmissiveBoost(0.0f),
+          Parent(nullptr),
+          Shape(shape) {}
 
-    ~GameObject() {
+    virtual ~GameObject() {
         for (auto child : Children) {
             delete child;
         }
@@ -35,6 +42,13 @@ public:
     void AddChild(GameObject* child) {
         child->Parent = this;
         Children.push_back(child);
+    }
+
+    void SetEmissiveBoostRecursive(float value) {
+        EmissiveBoost = value;
+        for (auto child : Children) {
+            child->SetEmissiveBoostRecursive(value);
+        }
     }
 
     // Update logic (can be overridden)
@@ -61,6 +75,7 @@ public:
         if (Shape != EMPTY) {
             shader.setMat4("model", globalModel);
             shader.setVec3("objectColor", Color);
+            shader.setFloat("emissiveBoost", EmissiveBoost);
             
             if (Shape == CUBE) Geometry::renderCube();
             else if (Shape == CYLINDER) Geometry::renderCylinder();

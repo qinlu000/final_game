@@ -5,12 +5,12 @@ layout (location = 1) out vec4 BrightColor;
 in vec3 FragPos;
 in vec3 Normal;
 in vec2 TexCoords;
-in vec4 FragPosLightSpace;
 
 uniform vec3 viewPos;
 uniform vec3 objectColor;
 uniform bool isFloor;
-uniform sampler2D shadowMap;
+uniform float time;
+uniform float emissiveBoost;
 
 struct DirLight {
     vec3 direction;
@@ -50,10 +50,9 @@ uniform SpotLight spotLight;
 uniform int activePointLights; // How many bullets are active
 
 // Function Prototypes
-vec3 CalcDirLight(DirLight light, vec3 normal, vec3 viewDir, float shadow);
+vec3 CalcDirLight(DirLight light, vec3 normal, vec3 viewDir);
 vec3 CalcPointLight(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir);
 vec3 CalcSpotLight(SpotLight light, vec3 normal, vec3 fragPos, vec3 viewDir);
-float ShadowCalculation(vec4 fragPosLightSpace);
 
 void main()
 {
@@ -68,12 +67,12 @@ void main()
     if (isFloor) {
         float gridSize = 1.0;
         float lineWidth = 0.05;
-        float xMod = mod(FragPos.x, gridSize);
-        float zMod = mod(FragPos.z, gridSize);
+        vec2 grid = fract((FragPos.xz + vec2(time * 0.5, time * 0.2)) / gridSize);
+        float line = lineWidth / gridSize;
         
-        if (xMod < lineWidth || zMod < lineWidth) {
+        if (grid.x < line || grid.x > 1.0 - line || grid.y < line || grid.y > 1.0 - line) {
             baseCol = vec3(0.0, 0.8, 1.0); // Cyan Grid Lines
-            emission = 1.0; 
+            emission = 1.0 + 0.2 * sin(time * 2.0 + FragPos.x * 0.5 + FragPos.z * 0.5);
         } else {
             baseCol = vec3(0.05, 0.05, 0.1); // Dark Blue Floor
         }
@@ -82,11 +81,8 @@ void main()
         emission = 0.1;
     }
 
-    // Shadow Calculation
-    float shadow = ShadowCalculation(FragPosLightSpace);
-
     // Phase 1: Directional Light
-    vec3 result = CalcDirLight(dirLight, norm, viewDir, shadow);
+    vec3 result = CalcDirLight(dirLight, norm, viewDir);
     
     // Phase 2: Point Lights (Projectiles)
     for(int i = 0; i < activePointLights; i++)
@@ -98,8 +94,10 @@ void main()
     // Apply Base Material Color
     result *= baseCol;
     
-    // Add Emission (Neon Glow simply adds on top)
-    result += baseCol * emission;
+    // Fresnel edge highlight for neon feel
+    float fresnel = pow(1.0 - max(dot(norm, viewDir), 0.0), 3.0);
+    float glow = emission + emissiveBoost + fresnel * 0.6;
+    result += baseCol * glow;
     
     FragColor = vec4(result, 1.0);
     
@@ -112,40 +110,7 @@ void main()
 }
 
 // --------------------------------------------------------
-float ShadowCalculation(vec4 fragPosLightSpace)
-{
-    // perform perspective divide
-    vec3 projCoords = fragPosLightSpace.xyz / fragPosLightSpace.w;
-    // transform to [0,1] range
-    projCoords = projCoords * 0.5 + 0.5;
-    // get closest depth value from light's perspective (using [0,1] range fragPosLight as coords)
-    float closestDepth = texture(shadowMap, projCoords.xy).r; 
-    // get depth of current fragment from light's perspective
-    float currentDepth = projCoords.z;
-    // check whether current frag pos is in shadow
-    
-    float bias = max(0.05 * (1.0 - dot(Normal, vec3(-0.2f, -1.0f, -0.3f))), 0.005);  
-
-    // PCF
-    float shadow = 0.0;
-    vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
-    for(int x = -1; x <= 1; ++x)
-    {
-        for(int y = -1; y <= 1; ++y)
-        {
-            float pcfDepth = texture(shadowMap, projCoords.xy + vec2(x, y) * texelSize).r; 
-            shadow += currentDepth - bias > pcfDepth  ? 1.0 : 0.0;        
-        }    
-    }
-    shadow /= 9.0;
-    
-    if(projCoords.z > 1.0)
-        shadow = 0.0;
-        
-    return shadow;
-}
-
-vec3 CalcDirLight(DirLight light, vec3 normal, vec3 viewDir, float shadow)
+vec3 CalcDirLight(DirLight light, vec3 normal, vec3 viewDir)
 {
     vec3 lightDir = normalize(-light.direction);
     // diffuse shading
@@ -157,7 +122,7 @@ vec3 CalcDirLight(DirLight light, vec3 normal, vec3 viewDir, float shadow)
     vec3 ambient = light.ambient;
     vec3 diffuse = light.diffuse * diff;
     vec3 specular = light.specular * spec;
-    return (ambient + (1.0 - shadow) * (diffuse + specular));
+    return (ambient + diffuse + specular);
 }
 
 vec3 CalcPointLight(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir)

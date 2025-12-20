@@ -14,6 +14,8 @@ public:
     
     bool IsAlive;
     float Health;
+    float HitFlashTimer = 0.0f;
+    bool HasDroppedPickup = false;
     
     // Shooting
     std::vector<Projectile*> Projectiles;
@@ -22,7 +24,7 @@ public:
 
     Enemy(glm::vec3 position) {
         IsAlive = true;
-        Health = 3.0f; // 3 shots to kill
+        Health = 100.0f; // 4 shots to kill
 
         // 1. Base (Static)
         Root = new GameObject(GameObject::CUBE);
@@ -63,6 +65,13 @@ public:
             }
         }
 
+        if (HitFlashTimer > 0.0f) {
+            HitFlashTimer -= deltaTime;
+            Root->SetEmissiveBoostRecursive(0.8f);
+        } else {
+            Root->SetEmissiveBoostRecursive(0.0f);
+        }
+
         if (!IsAlive) return;
 
         glm::vec3 dir = glm::normalize(targetPos - Root->Position);
@@ -86,6 +95,7 @@ public:
         // Spawn slightly in front
         glm::vec3 spawnPos = Root->Position + glm::vec3(0, 0.5f, 0) + dir * 2.0f;
         Projectile* proj = new Projectile(spawnPos, dir, 10.0f);
+        proj->Object->Color = glm::vec3(1.0f, 0.5f, 0.0f);
         // Enemy bullets are slower but maybe brighter/different color?
         // (Color is handled in shader via logic or add color prop to Projectile later)
         Projectiles.push_back(proj);
@@ -101,11 +111,13 @@ public:
 
     void TakeDamage(float amount) {
         Health -= amount;
+        HitFlashTimer = 0.15f;
         // Visual flash?
         if (Health <= 0) {
             IsAlive = false;
             // Hide mesh
-            Root->Scale = glm::vec3(0.0f); 
+            Root->Scale = glm::vec3(0.0f);
+            Root->SetEmissiveBoostRecursive(0.0f);
         }
     }
 

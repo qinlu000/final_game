@@ -79,14 +79,59 @@ public:
             Position += Right * velocity;
     }
 
+    // TPS Specific
+    float AngleAroundPlayer = 0.0f; // Degrees
+    float DistanceFromPlayer = 8.0f;
+    float HeightFromPlayer = 3.5f;
+
+    // Call this every frame in Game Loop
+    void UpdateTPS(glm::vec3 targetPos, float targetRotY_Degrees)
+    {
+        // Calculate Global Yaw
+        // Tank Face = targetRotY. Back = targetRotY + 180.
+        // Camera Yaw = Back + AngleAroundPlayer.
+        float globalYaw = targetRotY_Degrees + 180.0f + AngleAroundPlayer;
+        Yaw = globalYaw;
+
+        // Calculate Position
+        // We want camera 'Distance' away at 'Angle'.
+        // Convert to radians
+        float radYaw = glm::radians(globalYaw);
+        float radPitch = glm::radians(Pitch);
+
+        // Simple Orbit logic:
+        // x = -sin(yaw) * dist
+        // z = -cos(yaw) * dist
+        // y = height
+        // But we also want Pitch to affect height/dist? 
+        // User wants "Fix near tank". Let's stick to simple cylinder orbit for X/Z, and Pitch for look.
+        // Actually, usually TPS camera height changes with pitch.
+        
+        float hDist = DistanceFromPlayer * cos(radPitch);
+        float vDist = DistanceFromPlayer * sin(radPitch);
+        
+        float offsetX = hDist * sin(radYaw);
+        float offsetZ = hDist * cos(radYaw);
+        
+        Position.x = targetPos.x - offsetX;
+        Position.z = targetPos.z - offsetZ;
+        Position.y = targetPos.y + HeightFromPlayer + vDist;
+        
+        // Face the target (Override Front)
+        Front = glm::normalize(targetPos + glm::vec3(0, 2.0f, 0) - Position);
+        // Recalculate Right/Up
+        Right = glm::normalize(glm::cross(Front, WorldUp));
+        Up    = glm::normalize(glm::cross(Right, Front));
+    }
+
     // processes input received from a mouse input system. Expects the offset value in both the x and y direction.
     void ProcessMouseMovement(float xoffset, float yoffset, GLboolean constrainPitch = true)
     {
         xoffset *= MouseSensitivity;
         yoffset *= MouseSensitivity;
 
-        Yaw   += xoffset;
-        Pitch += yoffset;
+        AngleAroundPlayer += xoffset; // Update relative angle
+        Pitch             += yoffset;
 
         // make sure that when pitch is out of bounds, screen doesn't get flipped
         if (constrainPitch)
@@ -98,6 +143,7 @@ public:
         }
 
         // update Front, Right and Up Vectors using the updated Euler angles
+        // Note: UpdateTPS will overwrite this. This is fallback for FreeCam.
         updateCameraVectors();
     }
 
@@ -109,6 +155,11 @@ public:
             Zoom = 1.0f;
         if (Zoom > 45.0f)
             Zoom = 45.0f;
+    }
+
+    void SyncVectors()
+    {
+        updateCameraVectors();
     }
 
 private:

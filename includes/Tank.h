@@ -20,10 +20,24 @@ public:
     float rotSpeed = 45.0f; // degrees per second
     float lastShotTime = 0.0f;
     int Health = 100;
+    float HitFlashTimer = 0.0f;
+    float SpeedBoostTimer = 0.0f;
+    float SpeedBoostMultiplier = 1.6f;
 
     void TakeDamage(int damage) {
         Health -= damage;
         if (Health < 0) Health = 0;
+        HitFlashTimer = 0.15f;
+    }
+
+    void Heal(int amount) {
+        Health += amount;
+        if (Health > 100) Health = 100;
+    }
+
+    void ApplySpeedBoost(float duration, float multiplier) {
+        SpeedBoostTimer = duration;
+        SpeedBoostMultiplier = multiplier;
     }
 
     Tank() {
@@ -196,6 +210,18 @@ public:
             Radar->Rotation.y += 90.0f * deltaTime; // Spin!
         }
 
+        if (HitFlashTimer > 0.0f) {
+            HitFlashTimer -= deltaTime;
+            Root->SetEmissiveBoostRecursive(0.8f);
+        } else {
+            Root->SetEmissiveBoostRecursive(0.0f);
+        }
+
+        if (SpeedBoostTimer > 0.0f) {
+            SpeedBoostTimer -= deltaTime;
+            if (SpeedBoostTimer < 0.0f) SpeedBoostTimer = 0.0f;
+        }
+
         // Update Projectiles
         for (int i = 0; i < Projectiles.size(); i++) {
             Projectiles[i]->Update(deltaTime);
@@ -210,6 +236,9 @@ public:
     void ProcessKeyboard(GLFWwindow* window, float deltaTime) {
         // Move Logic
         float velocity = speed * deltaTime;
+        if (SpeedBoostTimer > 0.0f) {
+            velocity *= SpeedBoostMultiplier;
+        }
         float rotation = rotSpeed * deltaTime;
 
         float rad = glm::radians(Root->Rotation.y);
@@ -293,6 +322,21 @@ public:
     void Draw(Shader& shader) {
         Root->Draw(shader);
         for(auto p : Projectiles) p->Draw(shader);
+    }
+
+    void Reset() {
+        Root->Position = glm::vec3(0.0f);
+        Root->Rotation = glm::vec3(0.0f);
+        Turret->Rotation = glm::vec3(0.0f);
+        Barrel->Rotation = glm::vec3(0.0f);
+        Radar->Rotation = glm::vec3(0.0f);
+        Health = 100;
+        lastShotTime = 0.0f;
+        HitFlashTimer = 0.0f;
+        SpeedBoostTimer = 0.0f;
+        Root->SetEmissiveBoostRecursive(0.0f);
+        for (auto p : Projectiles) delete p;
+        Projectiles.clear();
     }
 };
 

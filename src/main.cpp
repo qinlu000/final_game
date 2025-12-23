@@ -193,7 +193,7 @@ int main()
                 g_EffectTime += deltaTime;
 
                 const float aimSensitivity = 0.12f;
-                g_AimYaw -= g_MouseDeltaX * aimSensitivity;
+                g_AimYaw += g_MouseDeltaX * aimSensitivity;
                 g_AimPitch += g_MouseDeltaY * aimSensitivity;
                 if (g_AimYaw > 180.0f) g_AimYaw -= 360.0f;
                 if (g_AimYaw < -180.0f) g_AimYaw += 360.0f;

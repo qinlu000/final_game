@@ -167,6 +167,7 @@ public:
         Turret->Position = glm::vec3(0.0f, 0.9f, 0.0f); // 0.6 (Body Top) + 0.3 (Turret half-height)
         Turret->Scale = glm::vec3(0.8f, 0.5f, 1.0f); // Proportionate Turret
         Turret->Color = glm::vec3(0.1f, 0.1f, 0.18f); 
+        Turret->Rotation = glm::vec3(0.0f, 180.0f, 0.0f); // Face forward with body
         Root->AddChild(Turret);
         
         // Turret Cap
@@ -365,7 +366,7 @@ public:
     void Reset() {
         Root->Position = glm::vec3(0.0f);
         Root->Rotation = glm::vec3(0.0f);
-        Turret->Rotation = glm::vec3(0.0f);
+        Turret->Rotation = glm::vec3(0.0f, 180.0f, 0.0f);
         Barrel->Rotation = glm::vec3(0.0f);
         Radar->Rotation = glm::vec3(0.0f);
         Health = 100;

@@ -21,6 +21,8 @@ void scroll_callback(GLFWwindow* window, double xoffset, double yoffset);
 void processInput(GLFWwindow* window);
 void processObserverCamera(GLFWwindow* window, float deltaTime);
 void InitBloomFBOs(int width, int height);
+void InitShadowMap(unsigned int& fbo, unsigned int& depthMap, int size);
+void RenderSceneDepth(Shader& depthShader, World& world);
 
 // settings
 unsigned int SCR_WIDTH = 1200;
@@ -59,6 +61,13 @@ unsigned int colorBuffers[2] = {0, 0};
 unsigned int rboDepth = 0;
 unsigned int pingpongFBO[2] = {0, 0};
 unsigned int pingpongColorbuffers[2] = {0, 0};
+unsigned int dirShadowFBO = 0;
+unsigned int dirShadowMap = 0;
+unsigned int spotShadowFBO = 0;
+unsigned int spotShadowMap = 0;
+
+const int DIR_SHADOW_SIZE = 2048;
+const int SPOT_SHADOW_SIZE = 1024;
 
 int main()
 {
@@ -90,11 +99,18 @@ int main()
     glEnable(GL_DEPTH_TEST);
 
     Shader lightingShader("assets/shaders/lighting.vs", "assets/shaders/lighting.fs");
+    Shader depthShader("assets/shaders/shadow_depth.vs", "assets/shaders/shadow_depth.fs");
 
     World world;
     float hudTimer = 0.0f;
 
     InitBloomFBOs(SCR_WIDTH, SCR_HEIGHT);
+    InitShadowMap(dirShadowFBO, dirShadowMap, DIR_SHADOW_SIZE);
+    InitShadowMap(spotShadowFBO, spotShadowMap, SPOT_SHADOW_SIZE);
+
+    lightingShader.use();
+    lightingShader.setInt("dirShadowMap", 2);
+    lightingShader.setInt("spotShadowMap", 3);
 
     Shader shaderBlur("assets/shaders/screen.vs", "assets/shaders/blur.fs");
     Shader shaderBloomFinal("assets/shaders/screen.vs", "assets/shaders/final.fs");
@@ -242,11 +258,56 @@ int main()
             glfwSetWindowTitle(window, title);
         }
 
+        const Tank& player = world.GetPlayer();
+        glm::vec3 tankPos = player.Root->Position;
+        float rad = glm::radians(player.Root->Rotation.y);
+        glm::vec3 tankDir(std::sin(rad), 0.0f, std::cos(rad));
+        glm::vec3 spotPos = tankPos + glm::vec3(0, 1.0f, 0) + tankDir * 1.5f;
+        glm::vec3 spotDir = tankDir;
+
+        glm::vec3 dirLightDir = glm::normalize(glm::vec3(-0.2f, -1.0f, -0.3f));
+        glm::vec3 shadowCenter = tankPos;
+        glm::mat4 dirLightProjection = glm::ortho(-35.0f, 35.0f, -35.0f, 35.0f, 1.0f, 80.0f);
+        glm::mat4 dirLightView = glm::lookAt(shadowCenter - dirLightDir * 40.0f, shadowCenter, glm::vec3(0.0f, 1.0f, 0.0f));
+        glm::mat4 dirLightSpaceMatrix = dirLightProjection * dirLightView;
+
+        glm::mat4 spotLightProjection = glm::perspective(glm::radians(35.0f), 1.0f, 1.0f, 60.0f);
+        glm::mat4 spotLightView = glm::lookAt(spotPos, spotPos + spotDir, glm::vec3(0.0f, 1.0f, 0.0f));
+        glm::mat4 spotLightSpaceMatrix = spotLightProjection * spotLightView;
+
+        glEnable(GL_CULL_FACE);
+        glCullFace(GL_FRONT);
+
+        depthShader.use();
+        depthShader.setMat4("lightSpaceMatrix", dirLightSpaceMatrix);
+        glViewport(0, 0, DIR_SHADOW_SIZE, DIR_SHADOW_SIZE);
+        glBindFramebuffer(GL_FRAMEBUFFER, dirShadowFBO);
+        glClear(GL_DEPTH_BUFFER_BIT);
+        RenderSceneDepth(depthShader, world);
+
+        depthShader.setMat4("lightSpaceMatrix", spotLightSpaceMatrix);
+        glViewport(0, 0, SPOT_SHADOW_SIZE, SPOT_SHADOW_SIZE);
+        glBindFramebuffer(GL_FRAMEBUFFER, spotShadowFBO);
+        glClear(GL_DEPTH_BUFFER_BIT);
+        RenderSceneDepth(depthShader, world);
+
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glViewport(0, 0, SCR_WIDTH, SCR_HEIGHT);
+        glCullFace(GL_BACK);
+        glDisable(GL_CULL_FACE);
+
         glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         lightingShader.use();
         lightingShader.setFloat("time", g_EffectTime);
+        lightingShader.setMat4("dirLightSpaceMatrix", dirLightSpaceMatrix);
+        lightingShader.setMat4("spotLightSpaceMatrix", spotLightSpaceMatrix);
+
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, dirShadowMap);
+        glActiveTexture(GL_TEXTURE3);
+        glBindTexture(GL_TEXTURE_2D, spotShadowMap);
 
         lightingShader.setVec3("viewPos", camera.Position);
         lightingShader.setVec3("dirLight.direction", -0.2f, -1.0f, -0.3f);
@@ -283,7 +344,6 @@ int main()
             activeLights++;
         };
 
-        const Tank& player = world.GetPlayer();
         for (const auto& p : player.Projectiles) {
             if (!p->IsActive) continue;
             addPointLight(p->Object->Position, p->Object->Color);
@@ -298,12 +358,8 @@ int main()
 
         lightingShader.setInt("activePointLights", activeLights);
 
-        glm::vec3 tankPos = player.Root->Position;
-        float rad = glm::radians(player.Root->Rotation.y);
-        glm::vec3 tankDir(std::sin(rad), 0.0f, std::cos(rad));
-
-        lightingShader.setVec3("spotLight.position", tankPos + glm::vec3(0, 1.0f, 0) + tankDir * 1.5f);
-        lightingShader.setVec3("spotLight.direction", tankDir);
+        lightingShader.setVec3("spotLight.position", spotPos);
+        lightingShader.setVec3("spotLight.direction", spotDir);
         lightingShader.setVec3("spotLight.ambient", 0.0f, 0.0f, 0.0f);
         lightingShader.setVec3("spotLight.diffuse", 0.8f, 0.8f, 1.0f);
         lightingShader.setVec3("spotLight.specular", 1.0f, 1.0f, 1.0f);
@@ -547,4 +603,38 @@ void InitBloomFBOs(int width, int height) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pingpongColorbuffers[i], 0);
     }
+}
+
+void InitShadowMap(unsigned int& fbo, unsigned int& depthMap, int size) {
+    glGenFramebuffers(1, &fbo);
+    glGenTextures(1, &depthMap);
+    glBindTexture(GL_TEXTURE_2D, depthMap);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT, size, size, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+    float borderColor[] = {1.0f, 1.0f, 1.0f, 1.0f};
+    glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, borderColor);
+
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthMap, 0);
+    glDrawBuffer(GL_NONE);
+    glReadBuffer(GL_NONE);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
+void RenderSceneDepth(Shader& depthShader, World& world) {
+    world.GetPlayer().Draw(depthShader);
+    for (const auto& enemy : world.GetEnemies()) {
+        enemy->Draw(depthShader);
+    }
+    for (const auto& pickup : world.GetPickups()) {
+        if (pickup.Object) pickup.Object->Draw(depthShader);
+    }
+
+    glm::mat4 model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(0.0f, -0.51f, 0.0f));
+    depthShader.setMat4("model", model);
+    Geometry::renderPlane();
 }

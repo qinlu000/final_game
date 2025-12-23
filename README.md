@@ -34,6 +34,7 @@ The `CMakeLists.txt` is configured to **automatically download** these dependenc
 *   Enemy types (sentry, rusher, sniper) with distinct behavior
 *   Neon emissive glow + fresnel edge highlight
 *   Animated scanline floor grid + HDR/Bloom
+*   Directional + spotlight shadow mapping
 
 ### How to Build
 1.  Open this folder in a terminal.

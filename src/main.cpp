@@ -23,6 +23,7 @@ void processObserverCamera(GLFWwindow* window, float deltaTime);
 void InitBloomFBOs(int width, int height);
 void InitShadowMap(unsigned int& fbo, unsigned int& depthMap, int size);
 void RenderSceneDepth(Shader& depthShader, World& world);
+void RenderMenuUI(Shader& shader, int selection, float time);
 
 // settings
 unsigned int SCR_WIDTH = 1200;
@@ -68,6 +69,9 @@ unsigned int spotShadowMap = 0;
 
 const int DIR_SHADOW_SIZE = 2048;
 const int SPOT_SHADOW_SIZE = 1024;
+const float GAME_CAM_DISTANCE = 10.0f;
+const float GAME_CAM_HEIGHT = 4.2f;
+const float GAME_CAM_PITCH = -18.0f;
 
 int main()
 {
@@ -155,8 +159,8 @@ int main()
         processInput(window);
 
         if (state == MENU) {
-            camera.Position = glm::vec3(0.0f, 6.0f, 12.0f);
-            camera.Pitch = -25.0f;
+            camera.Position = glm::vec3(0.0f, 8.0f, 14.0f);
+            camera.Pitch = -22.0f;
             camera.Yaw = -90.0f;
             camera.SyncVectors();
             g_EffectTime += deltaTime;
@@ -169,7 +173,9 @@ int main()
                 g_EffectTime += deltaTime;
 
                 camera.AngleAroundPlayer = 0.0f;
-                camera.Pitch = -15.0f;
+                camera.DistanceFromPlayer = GAME_CAM_DISTANCE;
+                camera.HeightFromPlayer = GAME_CAM_HEIGHT;
+                camera.Pitch = GAME_CAM_PITCH;
                 camera.UpdateTPS(player.Root->Position, player.Root->Rotation.y);
 
                 player.Turret->Rotation.y -= g_MouseDeltaX * 0.1f;
@@ -382,6 +388,9 @@ int main()
         for (const auto& pickup : world.GetPickups()) {
             if (pickup.Object) pickup.Object->Draw(lightingShader);
         }
+        if (state == MENU) {
+            RenderMenuUI(lightingShader, g_MenuSelection, g_EffectTime);
+        }
 
         lightingShader.setBool("isFloor", true);
         lightingShader.setFloat("emissiveBoost", 0.0f);
@@ -437,21 +446,33 @@ void processInput(GLFWwindow* window)
     if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
         glfwSetWindowShouldClose(window, true);
 
+    if (state == GAME) {
+        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+    } else {
+        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+    }
+
     if (state == MENU) {
         bool up = glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS;
         bool down = glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS;
         bool enter = glfwGetKey(window, GLFW_KEY_ENTER) == GLFW_PRESS;
+        bool startKey = glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS;
+        bool observeKey = glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS;
 
         if ((up && !g_MenuUpPrev) || (down && !g_MenuDownPrev)) {
             g_MenuSelection = (g_MenuSelection + 1) % 2;
         }
 
-        if (enter && !g_MenuEnterPrev) {
+        if ((enter && !g_MenuEnterPrev) || startKey || observeKey) {
+            if (startKey) g_MenuSelection = 0;
+            if (observeKey) g_MenuSelection = 1;
             if (g_MenuSelection == 0) {
                 state = GAME;
                 g_RestartRequested = true;
                 camera.AngleAroundPlayer = 0.0f;
-                camera.Pitch = -15.0f;
+                camera.DistanceFromPlayer = GAME_CAM_DISTANCE;
+                camera.HeightFromPlayer = GAME_CAM_HEIGHT;
+                camera.Pitch = GAME_CAM_PITCH;
             } else {
                 g_ObserveRequested = true;
                 state = OBSERVE;
@@ -476,7 +497,9 @@ void processInput(GLFWwindow* window)
             g_RestartRequested = true;
             state = GAME;
             camera.AngleAroundPlayer = 0.0f;
-            camera.Pitch = -15.0f;
+            camera.DistanceFromPlayer = GAME_CAM_DISTANCE;
+            camera.HeightFromPlayer = GAME_CAM_HEIGHT;
+            camera.Pitch = GAME_CAM_PITCH;
         }
         if (toggleTime && !g_TimeTogglePrev) {
             g_TimeMode = (g_TimeMode + 1) % 2;
@@ -523,7 +546,7 @@ void mouse_callback(GLFWwindow* window, double xposIn, double yposIn)
     lastX = xpos;
     lastY = ypos;
 
-    if (state == MENU || state == OBSERVE) {
+    if (state == OBSERVE) {
         camera.ProcessMouseMovement(xoffset, yoffset);
     }
     else if (state == GAME) {
@@ -637,4 +660,31 @@ void RenderSceneDepth(Shader& depthShader, World& world) {
     model = glm::translate(model, glm::vec3(0.0f, -0.51f, 0.0f));
     depthShader.setMat4("model", model);
     Geometry::renderPlane();
+}
+
+void RenderMenuUI(Shader& shader, int selection, float time) {
+    float pulse = 0.5f + 0.5f * std::sin(time * 2.0f);
+    float highlight = 0.35f + pulse * 0.35f;
+
+    GameObject startPanel(GameObject::CUBE);
+    startPanel.Position = glm::vec3(0.0f, 2.4f, 4.0f);
+    startPanel.Scale = glm::vec3(7.0f, 1.1f, 0.3f);
+    startPanel.Color = glm::vec3(0.1f, 0.9f, 0.4f);
+    startPanel.EmissiveBoost = (selection == 0) ? highlight : 0.1f;
+
+    GameObject observePanel(GameObject::CUBE);
+    observePanel.Position = glm::vec3(0.0f, 0.9f, 4.0f);
+    observePanel.Scale = glm::vec3(7.0f, 1.1f, 0.3f);
+    observePanel.Color = glm::vec3(0.2f, 0.6f, 1.0f);
+    observePanel.EmissiveBoost = (selection == 1) ? highlight : 0.1f;
+
+    GameObject selector(GameObject::CUBE);
+    selector.Position = glm::vec3(-4.2f, (selection == 0) ? 2.4f : 0.9f, 4.0f);
+    selector.Scale = glm::vec3(0.5f, 0.5f, 0.5f);
+    selector.Color = glm::vec3(1.0f, 1.0f, 0.2f);
+    selector.EmissiveBoost = 0.6f + 0.3f * pulse;
+
+    startPanel.Draw(shader);
+    observePanel.Draw(shader);
+    selector.Draw(shader);
 }

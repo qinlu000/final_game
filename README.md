@@ -20,7 +20,7 @@ The `CMakeLists.txt` is configured to **automatically download** these dependenc
 *   **Mouse**: Rotate turret (in game) / look around (menu)
 *   **ENTER**: Start
 *   **R**: Restart after game over
-*   **Menu**: W/S select, ENTER confirm
+*   **Menu**: W/S or 1/2 select, ENTER confirm
 *   **Observe Mode**: WASD move, Q/E up/down, Mouse look, M back to menu, ENTER start, T toggle time (normal/pause)
 
 ### Pickups

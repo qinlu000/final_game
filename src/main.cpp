@@ -28,6 +28,9 @@ unsigned int SCR_HEIGHT = 800;
 bool g_Resized = false;
 bool g_RestartRequested = false;
 bool g_ObserveRequested = false;
+int g_TimeMode = 0;
+float g_TimeScale = 1.0f;
+bool g_TimeTogglePrev = false;
 
 // --- Game State ---
 enum GameState { MENU, GAME, OBSERVE };
@@ -48,6 +51,7 @@ bool firstMouse = true;
 // timing
 float deltaTime = 0.0f;
 float lastFrame = 0.0f;
+float g_EffectTime = 0.0f;
 
 // Global FBOs for resizing
 unsigned int hdrFBO = 0;
@@ -139,12 +143,14 @@ int main()
             camera.Pitch = -25.0f;
             camera.Yaw = -90.0f;
             camera.SyncVectors();
+            g_EffectTime += deltaTime;
         }
         else if (state == GAME) {
             Tank& player = world.GetPlayer();
             if (player.Health > 0) {
                 player.ProcessKeyboard(window, deltaTime);
                 world.Update(deltaTime);
+                g_EffectTime += deltaTime;
 
                 camera.AngleAroundPlayer = 0.0f;
                 camera.Pitch = -15.0f;
@@ -159,12 +165,14 @@ int main()
             }
         }
         else if (state == OBSERVE) {
-            world.Update(deltaTime);
+            float scaledDelta = deltaTime * g_TimeScale;
+            world.Update(scaledDelta);
             if (world.GetPlayer().Health < 100) {
                 world.GetPlayer().Heal(100);
             }
             processObserverCamera(window, deltaTime);
             g_MouseDeltaX = 0.0f;
+            g_EffectTime += scaledDelta;
         }
 
         if (g_RestartRequested) {
@@ -180,6 +188,8 @@ int main()
             camera.Yaw = -90.0f;
             camera.SyncVectors();
             firstMouse = true;
+            g_TimeMode = 0;
+            g_TimeScale = 1.0f;
             state = OBSERVE;
         }
 
@@ -198,10 +208,14 @@ int main()
                     observeLabel
                 );
             } else if (state == OBSERVE) {
+                const char* timeLabel = "Normal";
+                if (g_TimeMode == 1) timeLabel = "Slow";
+                else if (g_TimeMode == 2) timeLabel = "Pause";
                 std::snprintf(
                     title,
                     sizeof(title),
-                    "OBSERVE MODE - WASD move, Q/E up/down, Mouse look, M menu, Enter start"
+                    "OBSERVE MODE [%s] - WASD move, Q/E up/down, Mouse look, M menu, Enter start, T time",
+                    timeLabel
                 );
             } else if (world.GetPlayer().Health > 0) {
                 const Tank& player = world.GetPlayer();
@@ -234,7 +248,7 @@ int main()
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         lightingShader.use();
-        lightingShader.setFloat("time", currentFrame);
+        lightingShader.setFloat("time", g_EffectTime);
 
         lightingShader.setVec3("viewPos", camera.Position);
         lightingShader.setVec3("dirLight.direction", -0.2f, -1.0f, -0.3f);
@@ -394,9 +408,11 @@ void processInput(GLFWwindow* window)
         g_MenuDownPrev = down;
         g_MenuEnterPrev = enter;
         g_MenuBackPrev = false;
+        g_TimeTogglePrev = false;
     } else if (state == OBSERVE) {
         bool back = glfwGetKey(window, GLFW_KEY_M) == GLFW_PRESS;
         bool enter = glfwGetKey(window, GLFW_KEY_ENTER) == GLFW_PRESS;
+        bool toggleTime = glfwGetKey(window, GLFW_KEY_T) == GLFW_PRESS;
 
         if (back && !g_MenuBackPrev) {
             state = MENU;
@@ -408,9 +424,20 @@ void processInput(GLFWwindow* window)
             camera.AngleAroundPlayer = 0.0f;
             camera.Pitch = -15.0f;
         }
+        if (toggleTime && !g_TimeTogglePrev) {
+            g_TimeMode = (g_TimeMode + 1) % 3;
+            if (g_TimeMode == 0) {
+                g_TimeScale = 1.0f;
+            } else if (g_TimeMode == 1) {
+                g_TimeScale = 0.3f;
+            } else {
+                g_TimeScale = 0.0f;
+            }
+        }
 
         g_MenuBackPrev = back;
         g_MenuEnterPrev = enter;
+        g_TimeTogglePrev = toggleTime;
         g_MenuUpPrev = false;
         g_MenuDownPrev = false;
     } else {
@@ -418,6 +445,7 @@ void processInput(GLFWwindow* window)
         g_MenuDownPrev = false;
         g_MenuBackPrev = false;
         g_MenuEnterPrev = false;
+        g_TimeTogglePrev = false;
     }
 }
 

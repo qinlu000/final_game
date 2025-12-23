@@ -21,7 +21,7 @@ The `CMakeLists.txt` is configured to **automatically download** these dependenc
 *   **ENTER**: Start
 *   **R**: Restart after game over
 *   **Menu**: W/S select, ENTER confirm
-*   **Observe Mode**: WASD move, Q/E up/down, Mouse look, M back to menu, ENTER start, T toggle time (normal/slow/pause)
+*   **Observe Mode**: WASD move, Q/E up/down, Mouse look, M back to menu, ENTER start, T toggle time (normal/pause)
 
 ### Pickups
 *   **Green**: Restore health

@@ -208,9 +208,7 @@ int main()
                     observeLabel
                 );
             } else if (state == OBSERVE) {
-                const char* timeLabel = "Normal";
-                if (g_TimeMode == 1) timeLabel = "Slow";
-                else if (g_TimeMode == 2) timeLabel = "Pause";
+                const char* timeLabel = (g_TimeMode == 0) ? "Normal" : "Pause";
                 std::snprintf(
                     title,
                     sizeof(title),
@@ -425,14 +423,8 @@ void processInput(GLFWwindow* window)
             camera.Pitch = -15.0f;
         }
         if (toggleTime && !g_TimeTogglePrev) {
-            g_TimeMode = (g_TimeMode + 1) % 3;
-            if (g_TimeMode == 0) {
-                g_TimeScale = 1.0f;
-            } else if (g_TimeMode == 1) {
-                g_TimeScale = 0.3f;
-            } else {
-                g_TimeScale = 0.0f;
-            }
+            g_TimeMode = (g_TimeMode + 1) % 2;
+            g_TimeScale = (g_TimeMode == 0) ? 1.0f : 0.0f;
         }
 
         g_MenuBackPrev = back;

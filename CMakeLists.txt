@@ -30,7 +30,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(glm)
 
 # --- Sources ---
-file(GLOB_RECURSE SOURCES "src/*.cpp" "src/*.c")
+file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "src/*.cpp" "src/*.c")
 
 # --- Executable ---
 add_executable(NeonTankArena ${SOURCES})

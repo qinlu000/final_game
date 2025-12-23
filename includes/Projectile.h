@@ -9,8 +9,9 @@ public:
     glm::vec3 Velocity;
     float LifeTime;
     bool IsActive;
+    float Damage;
 
-    Projectile(glm::vec3 position, glm::vec3 direction, float speed) {
+    Projectile(glm::vec3 position, glm::vec3 direction, float speed, float damage = 10.0f) {
         Object = new GameObject(GameObject::CUBE);
         Object->Position = position;
         Object->Scale = glm::vec3(0.1f, 0.1f, 0.4f); // Longer in Z
@@ -26,6 +27,7 @@ public:
         Velocity = glm::normalize(direction) * speed;
         LifeTime = 3.0f; // 3 seconds
         IsActive = true;
+        Damage = damage;
     }
 
     ~Projectile() {

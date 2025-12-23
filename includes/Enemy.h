@@ -4,65 +4,91 @@
 #include "GameObject.h"
 #include "Projectile.h"
 #include <glm/glm.hpp>
+#include <memory>
 #include <vector>
 
 class Enemy {
 public:
+    enum class Type { SENTRY, RUSHER, SNIPER };
+
     GameObject* Root;   // Base
     GameObject* Turret; // Rotates to face player
     GameObject* Barrel; // Child
-    
+
     bool IsAlive;
     float Health;
     float HitFlashTimer = 0.0f;
     bool HasDroppedPickup = false;
-    
-    // Shooting
-    std::vector<Projectile*> Projectiles;
-    float lastShotTime = 0.0f;
-    float shotCooldown = 2.0f;
 
-    Enemy(glm::vec3 position) {
+    Type EnemyType;
+    float MoveSpeed = 0.0f;
+    float ShotCooldown = 2.0f;
+    float ProjectileSpeed = 10.0f;
+    float ProjectileDamage = 10.0f;
+    float ShootRange = 30.0f;
+    float PreferredRange = 12.0f;
+
+    // Shooting
+    std::vector<std::unique_ptr<Projectile>> Projectiles;
+    float lastShotTime = 0.0f;
+
+    Enemy(glm::vec3 position, Type type = Type::SENTRY) : EnemyType(type) {
         IsAlive = true;
         Health = 100.0f; // 4 shots to kill
 
-        // 1. Base (Static)
         Root = new GameObject(GameObject::CUBE);
         Root->Position = position;
-        Root->Scale = glm::vec3(2.0f, 2.0f, 2.0f); // Cube Block
-        Root->Color = glm::vec3(0.5f, 0.0f, 0.0f); // Dark Red
+        Root->Scale = glm::vec3(2.0f, 2.0f, 2.0f);
+        Root->Color = glm::vec3(0.5f, 0.0f, 0.0f);
 
-        // 2. Turret (Rotates)
         Turret = new GameObject(GameObject::CUBE);
         Turret->Position = glm::vec3(0.0f, 1.0f, 0.0f);
         Turret->Scale = glm::vec3(1.0f, 0.8f, 1.0f);
-        Turret->Color = glm::vec3(1.0f, 0.0f, 0.0f); // Bright Red
+        Turret->Color = glm::vec3(1.0f, 0.0f, 0.0f);
         Root->AddChild(Turret);
 
-        // 3. Barrel
         Barrel = new GameObject(GameObject::CYLINDER);
         Barrel->Position = glm::vec3(0.0f, 0.0f, 0.6f);
         Barrel->Rotation = glm::vec3(90.0f, 0.0f, 0.0f);
         Barrel->Scale = glm::vec3(0.15f, 1.5f, 0.15f);
-        Barrel->Color = glm::vec3(1.0f, 0.5f, 0.0f); // Orange
+        Barrel->Color = glm::vec3(1.0f, 0.5f, 0.0f);
         Turret->AddChild(Barrel);
+
+        if (EnemyType == Type::RUSHER) {
+            MoveSpeed = 2.5f;
+            ShotCooldown = 1.4f;
+            ProjectileSpeed = 9.0f;
+            ProjectileDamage = 8.0f;
+            ShootRange = 22.0f;
+            PreferredRange = 8.0f;
+            Root->Color = glm::vec3(0.7f, 0.2f, 0.0f);
+            Turret->Color = glm::vec3(1.0f, 0.4f, 0.0f);
+            Barrel->Color = glm::vec3(1.0f, 0.6f, 0.1f);
+        } else if (EnemyType == Type::SNIPER) {
+            MoveSpeed = 1.2f;
+            ShotCooldown = 2.8f;
+            ProjectileSpeed = 16.0f;
+            ProjectileDamage = 16.0f;
+            ShootRange = 38.0f;
+            PreferredRange = 22.0f;
+            Root->Color = glm::vec3(0.1f, 0.3f, 0.7f);
+            Turret->Color = glm::vec3(0.2f, 0.5f, 1.0f);
+            Barrel->Color = glm::vec3(0.2f, 0.7f, 1.0f);
+        }
     }
 
     ~Enemy() {
         delete Root;
-        for(auto p : Projectiles) delete p;
     }
 
-    // Simple AI: Look at target (Player)
     void Update(glm::vec3 targetPos, float deltaTime) {
-        // 1. Update Projectiles (Must run even if dead!)
-        for (int i = 0; i < Projectiles.size(); i++) {
+        for (size_t i = 0; i < Projectiles.size(); ) {
             Projectiles[i]->Update(deltaTime);
             if (!Projectiles[i]->IsActive) {
-                delete Projectiles[i];
                 Projectiles.erase(Projectiles.begin() + i);
-                i--;
+                continue;
             }
+            ++i;
         }
 
         if (HitFlashTimer > 0.0f) {
@@ -74,48 +100,48 @@ public:
 
         if (!IsAlive) return;
 
-        glm::vec3 dir = glm::normalize(targetPos - Root->Position);
-        // Calculate Yaw (Rotation around Y)
-        float angle = atan2(dir.x, dir.z); // Result in radians
+        glm::vec3 toTarget = targetPos - Root->Position;
+        float dist = glm::length(toTarget);
+        glm::vec3 dir = (dist > 0.001f) ? (toTarget / dist) : glm::vec3(0.0f, 0.0f, 1.0f);
+        float angle = atan2(dir.x, dir.z);
         float degrees = glm::degrees(angle);
-        
-        // Update Turret Rotation
         Turret->Rotation.y = degrees;
-        
-        // Shoot at Player if close
-        float dist = glm::length(targetPos - Root->Position);
+
+        if (EnemyType == Type::RUSHER && dist > PreferredRange) {
+            Root->Position += dir * MoveSpeed * deltaTime;
+        } else if (EnemyType == Type::SNIPER) {
+            if (dist < PreferredRange) {
+                Root->Position -= dir * MoveSpeed * deltaTime;
+            } else if (dist > PreferredRange + 6.0f) {
+                Root->Position += dir * (MoveSpeed * 0.5f) * deltaTime;
+            }
+        }
+
         lastShotTime += deltaTime;
-        if (dist < 30.0f && lastShotTime > shotCooldown) {
+        if (dist < ShootRange && lastShotTime > ShotCooldown) {
             Shoot(dir);
             lastShotTime = 0.0f;
         }
     }
-    
+
     void Shoot(glm::vec3 dir) {
-        // Spawn slightly in front
         glm::vec3 spawnPos = Root->Position + glm::vec3(0, 0.5f, 0) + dir * 2.0f;
-        Projectile* proj = new Projectile(spawnPos, dir, 10.0f);
-        proj->Object->Color = glm::vec3(1.0f, 0.5f, 0.0f);
-        // Enemy bullets are slower but maybe brighter/different color?
-        // (Color is handled in shader via logic or add color prop to Projectile later)
-        Projectiles.push_back(proj);
+        auto proj = std::make_unique<Projectile>(spawnPos, dir, ProjectileSpeed, ProjectileDamage);
+        proj->Object->Color = Barrel->Color;
+        Projectiles.push_back(std::move(proj));
     }
 
     bool CheckCollision(glm::vec3 point) {
         if (!IsAlive) return false;
-        
-        // Simple sphere check with radius 1.5
         float dist = glm::distance(point, Root->Position);
-        return dist < 2.0f; // Approx hitbox
+        return dist < 2.0f;
     }
 
     void TakeDamage(float amount) {
         Health -= amount;
         HitFlashTimer = 0.15f;
-        // Visual flash?
         if (Health <= 0) {
             IsAlive = false;
-            // Hide mesh
             Root->Scale = glm::vec3(0.0f);
             Root->SetEmissiveBoostRecursive(0.0f);
         }
@@ -124,7 +150,7 @@ public:
     void Draw(Shader& shader) {
         if (IsAlive)
             Root->Draw(shader);
-        for(auto p : Projectiles) p->Draw(shader);
+        for (auto& p : Projectiles) p->Draw(shader);
     }
 };
 

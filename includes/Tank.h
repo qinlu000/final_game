@@ -5,6 +5,7 @@
 #include "Projectile.h"
 #include <GLFW/glfw3.h>
 #include <vector>
+#include <memory>
 
 class Tank {
 public:
@@ -13,7 +14,7 @@ public:
     GameObject* Barrel; // Child of Turret
     GameObject* Radar;  // Child of Turret (New)
     
-    std::vector<Projectile*> Projectiles;
+    std::vector<std::unique_ptr<Projectile>> Projectiles;
     
     // Tank logic vars
     float speed = 5.0f;
@@ -23,9 +24,19 @@ public:
     float HitFlashTimer = 0.0f;
     float SpeedBoostTimer = 0.0f;
     float SpeedBoostMultiplier = 1.6f;
+    float ShieldTimer = 0.0f;
+    float ShieldDamageFactor = 0.5f;
+    float RapidFireTimer = 0.0f;
+    float ShotCooldownBase = 0.5f;
+    float ShotCooldownMultiplier = 1.0f;
+    float DamageMultiplier = 1.0f;
 
     void TakeDamage(int damage) {
-        Health -= damage;
+        int applied = damage;
+        if (ShieldTimer > 0.0f) {
+            applied = static_cast<int>(damage * ShieldDamageFactor);
+        }
+        Health -= applied;
         if (Health < 0) Health = 0;
         HitFlashTimer = 0.15f;
     }
@@ -38,6 +49,17 @@ public:
     void ApplySpeedBoost(float duration, float multiplier) {
         SpeedBoostTimer = duration;
         SpeedBoostMultiplier = multiplier;
+    }
+
+    void ApplyShield(float duration, float damageFactor) {
+        ShieldTimer = duration;
+        ShieldDamageFactor = damageFactor;
+    }
+
+    void ApplyRapidFire(float duration, float cooldownMultiplier, float damageMultiplier) {
+        RapidFireTimer = duration;
+        ShotCooldownMultiplier = cooldownMultiplier;
+        DamageMultiplier = damageMultiplier;
     }
 
     Tank() {
@@ -200,8 +222,7 @@ public:
     }
 
     ~Tank() {
-        delete Root; 
-        for(auto p : Projectiles) delete p;
+        delete Root;
     }
     
     void Update(float deltaTime) {
@@ -213,6 +234,8 @@ public:
         if (HitFlashTimer > 0.0f) {
             HitFlashTimer -= deltaTime;
             Root->SetEmissiveBoostRecursive(0.8f);
+        } else if (ShieldTimer > 0.0f) {
+            Root->SetEmissiveBoostRecursive(0.3f);
         } else {
             Root->SetEmissiveBoostRecursive(0.0f);
         }
@@ -222,14 +245,28 @@ public:
             if (SpeedBoostTimer < 0.0f) SpeedBoostTimer = 0.0f;
         }
 
+        if (ShieldTimer > 0.0f) {
+            ShieldTimer -= deltaTime;
+            if (ShieldTimer < 0.0f) ShieldTimer = 0.0f;
+        }
+
+        if (RapidFireTimer > 0.0f) {
+            RapidFireTimer -= deltaTime;
+            if (RapidFireTimer <= 0.0f) {
+                RapidFireTimer = 0.0f;
+                ShotCooldownMultiplier = 1.0f;
+                DamageMultiplier = 1.0f;
+            }
+        }
+
         // Update Projectiles
-        for (int i = 0; i < Projectiles.size(); i++) {
+        for (size_t i = 0; i < Projectiles.size(); ) {
             Projectiles[i]->Update(deltaTime);
             if (!Projectiles[i]->IsActive) {
-                delete Projectiles[i];
                 Projectiles.erase(Projectiles.begin() + i);
-                i--;
+                continue;
             }
+            ++i;
         }
     }
 
@@ -272,7 +309,8 @@ public:
         // Shoot Logic
         if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS) {
             float currentTime = (float)glfwGetTime();
-            if (currentTime - lastShotTime > 0.5f) { // Fire rate limit
+            float cooldown = ShotCooldownBase * ShotCooldownMultiplier;
+            if (currentTime - lastShotTime > cooldown) { // Fire rate limit
                 Shoot();
                 lastShotTime = currentTime;
             }
@@ -315,13 +353,13 @@ public:
         // Precise math is hard without full matrix hierarchy, but approx is fine.
         glm::vec3 spawnPos = Root->Position + glm::vec3(0, 0.8f, 0) + dir * 2.8f;
         
-        Projectile* proj = new Projectile(spawnPos, dir, 15.0f);
-        Projectiles.push_back(proj);
+        float damage = 25.0f * DamageMultiplier;
+        Projectiles.push_back(std::make_unique<Projectile>(spawnPos, dir, 15.0f, damage));
     }
 
     void Draw(Shader& shader) {
         Root->Draw(shader);
-        for(auto p : Projectiles) p->Draw(shader);
+        for (auto& p : Projectiles) p->Draw(shader);
     }
 
     void Reset() {
@@ -335,8 +373,11 @@ public:
         HitFlashTimer = 0.0f;
         SpeedBoostTimer = 0.0f;
         Root->SetEmissiveBoostRecursive(0.0f);
-        for (auto p : Projectiles) delete p;
         Projectiles.clear();
+        ShieldTimer = 0.0f;
+        RapidFireTimer = 0.0f;
+        ShotCooldownMultiplier = 1.0f;
+        DamageMultiplier = 1.0f;
     }
 };
 

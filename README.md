@@ -17,15 +17,19 @@ The `CMakeLists.txt` is configured to **automatically download** these dependenc
 *   **WASD**: Move / turn tank
 *   **IJKL**: Aim turret and barrel
 *   **SPACE**: Shoot
+*   **Mouse**: Rotate turret (in game) / look around (menu)
 *   **ENTER**: Start
 *   **R**: Restart after game over
 
 ### Pickups
 *   **Green**: Restore health
 *   **Yellow**: Speed boost (temporary)
+*   **Pink**: Rapid fire (faster shots, lower damage)
+*   **Blue**: Shield (temporary damage reduction)
 
 ### Core Features
 *   Wave-based enemy spawns and scoring
+*   Enemy types (sentry, rusher, sniper) with distinct behavior
 *   Neon emissive glow + fresnel edge highlight
 *   Animated scanline floor grid + HDR/Bloom
 

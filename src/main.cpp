@@ -14,6 +14,7 @@
 #include <iostream>
 #include <cmath>
 #include <string>
+#include <vector>
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 void mouse_callback(GLFWwindow* window, double xpos, double ypos);
@@ -24,6 +25,9 @@ void InitBloomFBOs(int width, int height);
 void InitShadowMap(unsigned int& fbo, unsigned int& depthMap, int size);
 void RenderSceneDepth(Shader& depthShader, World& world);
 void RenderMenuUI(Shader& shader, int selection, float time);
+void RenderMenuText(Shader& shader, unsigned int vao, unsigned int vbo, int selection);
+float MeasureTextWidth(const char* text, float scale);
+void BuildTextVertices(std::vector<float>& verts, float x, float y, float scale, const char* text);
 
 // settings
 unsigned int SCR_WIDTH = 1200;
@@ -66,6 +70,8 @@ unsigned int dirShadowFBO = 0;
 unsigned int dirShadowMap = 0;
 unsigned int spotShadowFBO = 0;
 unsigned int spotShadowMap = 0;
+unsigned int uiVAO = 0;
+unsigned int uiVBO = 0;
 
 const int DIR_SHADOW_SIZE = 2048;
 const int SPOT_SHADOW_SIZE = 1024;
@@ -115,6 +121,16 @@ int main()
     lightingShader.use();
     lightingShader.setInt("dirShadowMap", 2);
     lightingShader.setInt("spotShadowMap", 3);
+
+    Shader uiTextShader("assets/shaders/ui_text.vs", "assets/shaders/ui_text.fs");
+    glGenVertexArrays(1, &uiVAO);
+    glGenBuffers(1, &uiVBO);
+    glBindVertexArray(uiVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, uiVBO);
+    glBufferData(GL_ARRAY_BUFFER, 0, nullptr, GL_DYNAMIC_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void*)0);
+    glBindVertexArray(0);
 
     Shader shaderBlur("assets/shaders/screen.vs", "assets/shaders/blur.fs");
     Shader shaderBloomFinal("assets/shaders/screen.vs", "assets/shaders/final.fs");
@@ -433,6 +449,15 @@ int main()
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         glBindVertexArray(0);
 
+        if (state == MENU) {
+            glDisable(GL_DEPTH_TEST);
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            RenderMenuText(uiTextShader, uiVAO, uiVBO, g_MenuSelection);
+            glDisable(GL_BLEND);
+            glEnable(GL_DEPTH_TEST);
+        }
+
         glfwSwapBuffers(window);
         glfwPollEvents();
     }
@@ -687,4 +712,138 @@ void RenderMenuUI(Shader& shader, int selection, float time) {
     startPanel.Draw(shader);
     observePanel.Draw(shader);
     selector.Draw(shader);
+}
+
+struct Glyph {
+    char c;
+    uint8_t rows[7];
+};
+
+const uint8_t* GetGlyphRows(char c) {
+    static const Glyph glyphs[] = {
+        {'A', {0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11}},
+        {'B', {0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E}},
+        {'E', {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F}},
+        {'G', {0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0E}},
+        {'M', {0x11, 0x1B, 0x15, 0x11, 0x11, 0x11, 0x11}},
+        {'O', {0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E}},
+        {'P', {0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10}},
+        {'R', {0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11}},
+        {'S', {0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E}},
+        {'T', {0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04}},
+        {'V', {0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04}},
+        {' ', {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}}
+    };
+
+    if (c >= 'a' && c <= 'z') {
+        c = static_cast<char>(c - 'a' + 'A');
+    }
+
+    for (const auto& glyph : glyphs) {
+        if (glyph.c == c) {
+            return glyph.rows;
+        }
+    }
+    return nullptr;
+}
+
+float MeasureTextWidth(const char* text, float scale) {
+    const int charWidth = 6;
+    int count = 0;
+    for (const char* p = text; *p; ++p) {
+        count++;
+    }
+    if (count == 0) return 0.0f;
+    return (count * charWidth - 1) * scale;
+}
+
+void AppendQuad(std::vector<float>& verts, float x0, float y0, float x1, float y1) {
+    verts.push_back(x0); verts.push_back(y0);
+    verts.push_back(x1); verts.push_back(y0);
+    verts.push_back(x1); verts.push_back(y1);
+
+    verts.push_back(x0); verts.push_back(y0);
+    verts.push_back(x1); verts.push_back(y1);
+    verts.push_back(x0); verts.push_back(y1);
+}
+
+void BuildTextVertices(std::vector<float>& verts, float x, float y, float scale, const char* text) {
+    const int glyphW = 5;
+    const int glyphH = 7;
+    const int spacing = 1;
+
+    float cursorX = x;
+    for (const char* p = text; *p; ++p) {
+        const uint8_t* rows = GetGlyphRows(*p);
+        if (!rows) {
+            cursorX += (glyphW + spacing) * scale;
+            continue;
+        }
+
+        for (int row = 0; row < glyphH; ++row) {
+            uint8_t bits = rows[row];
+            for (int col = 0; col < glyphW; ++col) {
+                if (bits & (1 << (glyphW - 1 - col))) {
+                    float x0 = cursorX + col * scale;
+                    float y0 = y + row * scale;
+                    float x1 = x0 + scale;
+                    float y1 = y0 + scale;
+                    AppendQuad(verts, x0, y0, x1, y1);
+                }
+            }
+        }
+
+        cursorX += (glyphW + spacing) * scale;
+    }
+}
+
+void DrawText(Shader& shader, unsigned int vao, unsigned int vbo, const char* text, float x, float y, float scale, const glm::vec3& color, float alpha) {
+    std::vector<float> verts;
+    BuildTextVertices(verts, x, y, scale, text);
+    if (verts.empty()) return;
+
+    shader.use();
+    shader.setVec2("uResolution", glm::vec2(static_cast<float>(SCR_WIDTH), static_cast<float>(SCR_HEIGHT)));
+    shader.setVec3("uColor", color);
+    shader.setFloat("uAlpha", alpha);
+
+    glBindVertexArray(vao);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, verts.size() * sizeof(float), verts.data(), GL_DYNAMIC_DRAW);
+    glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(verts.size() / 2));
+    glBindVertexArray(0);
+}
+
+void RenderMenuText(Shader& shader, unsigned int vao, unsigned int vbo, int selection) {
+    float scale = 8.0f;
+    const char* startText = "START GAME";
+    const char* observeText = "OBSERVE MAP";
+
+    float startWidth = MeasureTextWidth(startText, scale);
+    float observeWidth = MeasureTextWidth(observeText, scale);
+
+    float startX = (static_cast<float>(SCR_WIDTH) - startWidth) * 0.5f;
+    float observeX = (static_cast<float>(SCR_WIDTH) - observeWidth) * 0.5f;
+    float startY = static_cast<float>(SCR_HEIGHT) * 0.32f;
+    float observeY = static_cast<float>(SCR_HEIGHT) * 0.45f;
+
+    glm::vec3 normalColor(0.85f, 0.9f, 1.0f);
+    glm::vec3 highlightColor(1.0f, 0.9f, 0.3f);
+    DrawText(shader, vao, vbo, startText, startX, startY, scale, selection == 0 ? highlightColor : normalColor, 0.95f);
+    DrawText(shader, vao, vbo, observeText, observeX, observeY, scale, selection == 1 ? highlightColor : normalColor, 0.95f);
+
+    float barX = startX - scale * 2.0f;
+    float barY = (selection == 0) ? startY : observeY;
+    std::vector<float> barVerts;
+    AppendQuad(barVerts, barX, barY + scale * 1.0f, barX + scale * 0.8f, barY + scale * 4.0f);
+
+    shader.use();
+    shader.setVec2("uResolution", glm::vec2(static_cast<float>(SCR_WIDTH), static_cast<float>(SCR_HEIGHT)));
+    shader.setVec3("uColor", glm::vec3(1.0f, 0.95f, 0.2f));
+    shader.setFloat("uAlpha", 0.9f);
+    glBindVertexArray(vao);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, barVerts.size() * sizeof(float), barVerts.data(), GL_DYNAMIC_DRAW);
+    glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(barVerts.size() / 2));
+    glBindVertexArray(0);
 }

@@ -19,6 +19,7 @@ void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 void mouse_callback(GLFWwindow* window, double xpos, double ypos);
 void scroll_callback(GLFWwindow* window, double xoffset, double yoffset);
 void processInput(GLFWwindow* window);
+void processObserverCamera(GLFWwindow* window, float deltaTime);
 void InitBloomFBOs(int width, int height);
 
 // settings
@@ -26,11 +27,17 @@ unsigned int SCR_WIDTH = 1200;
 unsigned int SCR_HEIGHT = 800;
 bool g_Resized = false;
 bool g_RestartRequested = false;
+bool g_ObserveRequested = false;
 
 // --- Game State ---
-enum GameState { MENU, GAME };
+enum GameState { MENU, GAME, OBSERVE };
 GameState state = MENU;
 float g_MouseDeltaX = 0.0f;
+int g_MenuSelection = 0;
+bool g_MenuUpPrev = false;
+bool g_MenuDownPrev = false;
+bool g_MenuEnterPrev = false;
+bool g_MenuBackPrev = false;
 
 // camera
 Camera camera(glm::vec3(0.0f, 5.0f, 10.0f));
@@ -151,11 +158,29 @@ int main()
                 }
             }
         }
+        else if (state == OBSERVE) {
+            world.Update(deltaTime);
+            if (world.GetPlayer().Health < 100) {
+                world.GetPlayer().Heal(100);
+            }
+            processObserverCamera(window, deltaTime);
+            g_MouseDeltaX = 0.0f;
+        }
 
         if (g_RestartRequested) {
             g_RestartRequested = false;
             world.Reset();
             state = GAME;
+        }
+        if (g_ObserveRequested) {
+            g_ObserveRequested = false;
+            world.Reset();
+            camera.Position = glm::vec3(0.0f, 10.0f, 18.0f);
+            camera.Pitch = -20.0f;
+            camera.Yaw = -90.0f;
+            camera.SyncVectors();
+            firstMouse = true;
+            state = OBSERVE;
         }
 
         hudTimer += deltaTime;
@@ -163,7 +188,21 @@ int main()
             hudTimer = 0.0f;
             char title[256];
             if (state == MENU) {
-                std::snprintf(title, sizeof(title), "Neon Tank Arena - Press ENTER to Start");
+                const char* startLabel = (g_MenuSelection == 0) ? "[Start Game]" : " Start Game ";
+                const char* observeLabel = (g_MenuSelection == 1) ? "[Observe Map]" : " Observe Map ";
+                std::snprintf(
+                    title,
+                    sizeof(title),
+                    "Neon Tank Arena | MENU: %s  %s  (W/S + Enter)",
+                    startLabel,
+                    observeLabel
+                );
+            } else if (state == OBSERVE) {
+                std::snprintf(
+                    title,
+                    sizeof(title),
+                    "OBSERVE MODE - WASD move, Q/E up/down, Mouse look, M menu, Enter start"
+                );
             } else if (world.GetPlayer().Health > 0) {
                 const Tank& player = world.GetPlayer();
                 std::string buffs;
@@ -331,12 +370,54 @@ void processInput(GLFWwindow* window)
         glfwSetWindowShouldClose(window, true);
 
     if (state == MENU) {
-        if (glfwGetKey(window, GLFW_KEY_ENTER) == GLFW_PRESS) {
-            state = GAME;
+        bool up = glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS;
+        bool down = glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS;
+        bool enter = glfwGetKey(window, GLFW_KEY_ENTER) == GLFW_PRESS;
+
+        if ((up && !g_MenuUpPrev) || (down && !g_MenuDownPrev)) {
+            g_MenuSelection = (g_MenuSelection + 1) % 2;
+        }
+
+        if (enter && !g_MenuEnterPrev) {
+            if (g_MenuSelection == 0) {
+                state = GAME;
+                g_RestartRequested = true;
+                camera.AngleAroundPlayer = 0.0f;
+                camera.Pitch = -15.0f;
+            } else {
+                g_ObserveRequested = true;
+                state = OBSERVE;
+            }
+        }
+
+        g_MenuUpPrev = up;
+        g_MenuDownPrev = down;
+        g_MenuEnterPrev = enter;
+        g_MenuBackPrev = false;
+    } else if (state == OBSERVE) {
+        bool back = glfwGetKey(window, GLFW_KEY_M) == GLFW_PRESS;
+        bool enter = glfwGetKey(window, GLFW_KEY_ENTER) == GLFW_PRESS;
+
+        if (back && !g_MenuBackPrev) {
+            state = MENU;
+            firstMouse = true;
+        }
+        if (enter && !g_MenuEnterPrev) {
             g_RestartRequested = true;
+            state = GAME;
             camera.AngleAroundPlayer = 0.0f;
             camera.Pitch = -15.0f;
         }
+
+        g_MenuBackPrev = back;
+        g_MenuEnterPrev = enter;
+        g_MenuUpPrev = false;
+        g_MenuDownPrev = false;
+    } else {
+        g_MenuUpPrev = false;
+        g_MenuDownPrev = false;
+        g_MenuBackPrev = false;
+        g_MenuEnterPrev = false;
     }
 }
 
@@ -366,7 +447,7 @@ void mouse_callback(GLFWwindow* window, double xposIn, double yposIn)
     lastX = xpos;
     lastY = ypos;
 
-    if (state == MENU) {
+    if (state == MENU || state == OBSERVE) {
         camera.ProcessMouseMovement(xoffset, yoffset);
     }
     else if (state == GAME) {
@@ -377,6 +458,24 @@ void mouse_callback(GLFWwindow* window, double xposIn, double yposIn)
 void scroll_callback(GLFWwindow* window, double xoffset, double yoffset)
 {
     camera.ProcessMouseScroll(static_cast<float>(yoffset));
+}
+
+void processObserverCamera(GLFWwindow* window, float deltaTime)
+{
+    if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
+        camera.ProcessKeyboard(FORWARD, deltaTime);
+    if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
+        camera.ProcessKeyboard(BACKWARD, deltaTime);
+    if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
+        camera.ProcessKeyboard(LEFT, deltaTime);
+    if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
+        camera.ProcessKeyboard(RIGHT, deltaTime);
+
+    float velocity = camera.MovementSpeed * deltaTime;
+    if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS)
+        camera.Position += camera.WorldUp * velocity;
+    if (glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS)
+        camera.Position -= camera.WorldUp * velocity;
 }
 
 void InitBloomFBOs(int width, int height) {

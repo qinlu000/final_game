@@ -279,7 +279,7 @@ public:
         float rotation = rotSpeed * deltaTime;
 
         float rad = glm::radians(Root->Rotation.y);
-        glm::vec3 forwardDir(sin(rad), 0.0f, cos(rad));
+        glm::vec3 forwardDir(-sin(rad), 0.0f, -cos(rad));
         
         if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
             Root->Position += forwardDir * velocity;

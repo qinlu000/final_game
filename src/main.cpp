@@ -44,6 +44,9 @@ bool g_TimeTogglePrev = false;
 enum GameState { MENU, GAME, OBSERVE };
 GameState state = MENU;
 float g_MouseDeltaX = 0.0f;
+float g_MouseDeltaY = 0.0f;
+float g_AimYaw = 0.0f;
+float g_AimPitch = 0.0f;
 int g_MenuSelection = 0;
 bool g_MenuUpPrev = false;
 bool g_MenuDownPrev = false;
@@ -189,14 +192,28 @@ int main()
                 world.Update(deltaTime);
                 g_EffectTime += deltaTime;
 
-                camera.AngleAroundPlayer = 0.0f;
+                const float aimSensitivity = 0.12f;
+                g_AimYaw += g_MouseDeltaX * aimSensitivity;
+                g_AimPitch += g_MouseDeltaY * aimSensitivity;
+                if (g_AimYaw > 180.0f) g_AimYaw -= 360.0f;
+                if (g_AimYaw < -180.0f) g_AimYaw += 360.0f;
+                if (g_AimPitch > 35.0f) g_AimPitch = 35.0f;
+                if (g_AimPitch < -5.0f) g_AimPitch = -5.0f;
+
+                player.Turret->Rotation.y = g_AimYaw;
+                player.Barrel->Rotation.x = -g_AimPitch;
+
+                camera.AngleAroundPlayer = g_AimYaw;
                 camera.DistanceFromPlayer = GAME_CAM_DISTANCE;
                 camera.HeightFromPlayer = GAME_CAM_HEIGHT;
-                camera.Pitch = GAME_CAM_PITCH;
+                float camPitch = GAME_CAM_PITCH + g_AimPitch * 0.25f;
+                if (camPitch > -5.0f) camPitch = -5.0f;
+                if (camPitch < -35.0f) camPitch = -35.0f;
+                camera.Pitch = camPitch;
                 camera.UpdateTPS(player.Root->Position, player.Root->Rotation.y);
 
-                player.Turret->Rotation.y -= g_MouseDeltaX * 0.1f;
                 g_MouseDeltaX = 0.0f;
+                g_MouseDeltaY = 0.0f;
             } else {
                 if (glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS) {
                     g_RestartRequested = true;
@@ -217,6 +234,8 @@ int main()
         if (g_RestartRequested) {
             g_RestartRequested = false;
             world.Reset();
+            g_AimYaw = 0.0f;
+            g_AimPitch = 0.0f;
             state = GAME;
         }
         if (g_ObserveRequested) {
@@ -229,6 +248,8 @@ int main()
             firstMouse = true;
             g_TimeMode = 0;
             g_TimeScale = 1.0f;
+            g_AimYaw = 0.0f;
+            g_AimPitch = 0.0f;
             state = OBSERVE;
         }
 
@@ -501,6 +522,8 @@ void processInput(GLFWwindow* window)
                 camera.DistanceFromPlayer = GAME_CAM_DISTANCE;
                 camera.HeightFromPlayer = GAME_CAM_HEIGHT;
                 camera.Pitch = GAME_CAM_PITCH;
+                g_AimYaw = 0.0f;
+                g_AimPitch = 0.0f;
             } else {
                 g_ObserveRequested = true;
                 state = OBSERVE;
@@ -528,6 +551,8 @@ void processInput(GLFWwindow* window)
             camera.DistanceFromPlayer = GAME_CAM_DISTANCE;
             camera.HeightFromPlayer = GAME_CAM_HEIGHT;
             camera.Pitch = GAME_CAM_PITCH;
+            g_AimYaw = 0.0f;
+            g_AimPitch = 0.0f;
         }
         if (toggleTime && !g_TimeTogglePrev) {
             g_TimeMode = (g_TimeMode + 1) % 2;
@@ -579,6 +604,7 @@ void mouse_callback(GLFWwindow* window, double xposIn, double yposIn)
     }
     else if (state == GAME) {
         g_MouseDeltaX += xoffset;
+        g_MouseDeltaY += yoffset;
     }
 }
 

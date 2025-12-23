@@ -15,9 +15,8 @@ The `CMakeLists.txt` is configured to **automatically download** these dependenc
 
 ## Gameplay
 *   **WASD**: Move / turn tank
-*   **IJKL**: Aim turret and barrel
+*   **Mouse**: Aim turret + barrel (camera follows)
 *   **SPACE**: Shoot
-*   **Mouse**: Rotate turret (in game) / look around (menu)
 *   **ENTER**: Start
 *   **R**: Restart after game over
 *   **Menu**: W/S or 1/2 select, ENTER confirm (on-screen text + highlight bar)

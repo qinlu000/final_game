@@ -200,7 +200,9 @@ int main()
                 if (g_AimPitch > 35.0f) g_AimPitch = 35.0f;
                 if (g_AimPitch < -5.0f) g_AimPitch = -5.0f;
 
-                player.Turret->Rotation.y = g_AimYaw;
+                const float turretYawOffset = 180.0f;
+                float turretYaw = g_AimYaw + turretYawOffset;
+                player.Turret->Rotation.y = turretYaw;
                 player.Barrel->Rotation.x = -g_AimPitch;
 
                 camera.AngleAroundPlayer = g_AimYaw;

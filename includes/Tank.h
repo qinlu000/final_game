@@ -290,7 +290,21 @@ public:
         if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
             Root->Rotation.y -= rotation;
 
-        // Turret/barrel aiming handled in main loop for consistent camera feel.
+        // Turret Logic
+        if (glfwGetKey(window, GLFW_KEY_J) == GLFW_PRESS)
+            Turret->Rotation.y += rotation;
+        if (glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS)
+            Turret->Rotation.y -= rotation;
+
+        // Barrel Elevation
+        if (glfwGetKey(window, GLFW_KEY_I) == GLFW_PRESS)
+            Barrel->Rotation.x -= rotation;
+        if (glfwGetKey(window, GLFW_KEY_K) == GLFW_PRESS)
+            Barrel->Rotation.x += rotation;
+
+        // Clamp Barrel Elevation
+        if (Barrel->Rotation.x < -45.0f) Barrel->Rotation.x = -45.0f;
+        if (Barrel->Rotation.x > 5.0f) Barrel->Rotation.x = 5.0f;
 
         // Shoot Logic
         if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS) {

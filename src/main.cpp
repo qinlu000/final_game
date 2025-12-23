@@ -25,9 +25,10 @@ void InitBloomFBOs(int width, int height);
 void InitShadowMap(unsigned int& fbo, unsigned int& depthMap, int size);
 void RenderSceneDepth(Shader& depthShader, World& world);
 void RenderMenuUI(Shader& shader, int selection, float time);
-void RenderMenuText(Shader& shader, unsigned int vao, unsigned int vbo, int selection);
+void RenderMenuText(Shader& shader, unsigned int vao, unsigned int vbo, int selection, const glm::mat4& view, const glm::mat4& projection);
 float MeasureTextWidth(const char* text, float scale);
 void BuildTextVertices(std::vector<float>& verts, float x, float y, float scale, const char* text);
+glm::vec2 ProjectToScreen(const glm::vec3& worldPos, const glm::mat4& view, const glm::mat4& projection);
 
 // settings
 unsigned int SCR_WIDTH = 1200;
@@ -453,7 +454,9 @@ int main()
             glDisable(GL_DEPTH_TEST);
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-            RenderMenuText(uiTextShader, uiVAO, uiVBO, g_MenuSelection);
+            glm::mat4 uiProjection = glm::perspective(glm::radians(camera.Zoom), (float)SCR_WIDTH / (float)SCR_HEIGHT, 0.1f, 100.0f);
+            glm::mat4 uiView = camera.GetViewMatrix();
+            RenderMenuText(uiTextShader, uiVAO, uiVBO, g_MenuSelection, uiView, uiProjection);
             glDisable(GL_BLEND);
             glEnable(GL_DEPTH_TEST);
         }
@@ -814,26 +817,58 @@ void DrawText(Shader& shader, unsigned int vao, unsigned int vbo, const char* te
     glBindVertexArray(0);
 }
 
-void RenderMenuText(Shader& shader, unsigned int vao, unsigned int vbo, int selection) {
-    float scale = 8.0f;
+glm::vec2 ProjectToScreen(const glm::vec3& worldPos, const glm::mat4& view, const glm::mat4& projection) {
+    glm::vec4 clip = projection * view * glm::vec4(worldPos, 1.0f);
+    if (clip.w == 0.0f) {
+        return glm::vec2(-10000.0f);
+    }
+    glm::vec3 ndc = glm::vec3(clip) / clip.w;
+    glm::vec2 screen;
+    screen.x = (ndc.x * 0.5f + 0.5f) * static_cast<float>(SCR_WIDTH);
+    screen.y = (1.0f - (ndc.y * 0.5f + 0.5f)) * static_cast<float>(SCR_HEIGHT);
+    return screen;
+}
+
+void RenderMenuText(Shader& shader, unsigned int vao, unsigned int vbo, int selection, const glm::mat4& view, const glm::mat4& projection) {
     const char* startText = "START GAME";
     const char* observeText = "OBSERVE MAP";
 
-    float startWidth = MeasureTextWidth(startText, scale);
-    float observeWidth = MeasureTextWidth(observeText, scale);
+    glm::vec3 startPanelCenter(0.0f, 2.4f, 4.0f);
+    glm::vec3 observePanelCenter(0.0f, 0.9f, 4.0f);
+    float panelHalfWidth = 3.5f;
 
-    float startX = (static_cast<float>(SCR_WIDTH) - startWidth) * 0.5f;
-    float observeX = (static_cast<float>(SCR_WIDTH) - observeWidth) * 0.5f;
-    float startY = static_cast<float>(SCR_HEIGHT) * 0.32f;
-    float observeY = static_cast<float>(SCR_HEIGHT) * 0.45f;
+    glm::vec2 startCenter = ProjectToScreen(startPanelCenter, view, projection);
+    glm::vec2 observeCenter = ProjectToScreen(observePanelCenter, view, projection);
+    glm::vec2 startRight = ProjectToScreen(startPanelCenter + glm::vec3(panelHalfWidth, 0.0f, 0.0f), view, projection);
+    glm::vec2 observeRight = ProjectToScreen(observePanelCenter + glm::vec3(panelHalfWidth, 0.0f, 0.0f), view, projection);
+
+    float startPanelWidth = std::abs(startRight.x - startCenter.x) * 2.0f;
+    float observePanelWidth = std::abs(observeRight.x - observeCenter.x) * 2.0f;
+
+    float baseStartWidth = MeasureTextWidth(startText, 1.0f);
+    float baseObserveWidth = MeasureTextWidth(observeText, 1.0f);
+    float scaleStart = (startPanelWidth * 0.7f) / baseStartWidth;
+    float scaleObserve = (observePanelWidth * 0.7f) / baseObserveWidth;
+    float scale = std::min(scaleStart, scaleObserve);
+    if (scale < 6.0f) scale = 6.0f;
+
+    float startWidth = baseStartWidth * scale;
+    float observeWidth = baseObserveWidth * scale;
+    float startHeight = 7.0f * scale;
+    float observeHeight = 7.0f * scale;
+
+    float startX = startCenter.x - startWidth * 0.5f;
+    float observeX = observeCenter.x - observeWidth * 0.5f;
+    float startY = startCenter.y - startHeight * 0.5f;
+    float observeY = observeCenter.y - observeHeight * 0.5f;
 
     glm::vec3 normalColor(0.85f, 0.9f, 1.0f);
     glm::vec3 highlightColor(1.0f, 0.9f, 0.3f);
     DrawText(shader, vao, vbo, startText, startX, startY, scale, selection == 0 ? highlightColor : normalColor, 0.95f);
     DrawText(shader, vao, vbo, observeText, observeX, observeY, scale, selection == 1 ? highlightColor : normalColor, 0.95f);
 
-    float barX = startX - scale * 2.0f;
-    float barY = (selection == 0) ? startY : observeY;
+    float barX = (selection == 0 ? startX : observeX) - scale * 2.0f;
+    float barY = (selection == 0 ? startY : observeY);
     std::vector<float> barVerts;
     AppendQuad(barVerts, barX, barY + scale * 1.0f, barX + scale * 0.8f, barY + scale * 4.0f);
 

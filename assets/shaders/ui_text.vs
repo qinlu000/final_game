@@ -6,6 +6,6 @@ uniform vec2 uResolution;
 void main()
 {
     vec2 ndc = (aPos / uResolution) * 2.0 - 1.0;
-    ndc.y = 1.0 - ndc.y;
+    ndc.y = -ndc.y;
     gl_Position = vec4(ndc, 0.0, 1.0);
 }

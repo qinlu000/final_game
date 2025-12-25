@@ -76,7 +76,7 @@ unsigned int uiVBO = 0;
 const int DIR_SHADOW_SIZE = 2048;
 const int SPOT_SHADOW_SIZE = 1024;
 const float GAME_CAM_DISTANCE = 11.5f;
-const float GAME_CAM_HEIGHT = 5.0f;
+const float GAME_CAM_HEIGHT = 6.0f;
 const float GAME_CAM_PITCH = -20.0f;
 
 int main()

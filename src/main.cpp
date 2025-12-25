@@ -75,9 +75,9 @@ unsigned int uiVBO = 0;
 
 const int DIR_SHADOW_SIZE = 2048;
 const int SPOT_SHADOW_SIZE = 1024;
-const float GAME_CAM_DISTANCE = 10.0f;
-const float GAME_CAM_HEIGHT = 4.2f;
-const float GAME_CAM_PITCH = -18.0f;
+const float GAME_CAM_DISTANCE = 11.5f;
+const float GAME_CAM_HEIGHT = 5.0f;
+const float GAME_CAM_PITCH = -20.0f;
 
 int main()
 {
@@ -197,8 +197,11 @@ int main()
                 glm::vec3 prevFront = camera.Front;
                 camera.UpdateTPS(player.Root->Position, player.Root->Rotation.y);
 
+                float bodyRad = glm::radians(player.Root->Rotation.y);
+                glm::vec3 bodyForward(-std::sin(bodyRad), 0.0f, -std::cos(bodyRad));
                 glm::vec3 targetPos = camera.Position;
-                glm::vec3 targetFront = camera.Front;
+                glm::vec3 lookTarget = player.Root->Position + glm::vec3(0.0f, 2.0f, 0.0f) + bodyForward * 4.0f;
+                glm::vec3 targetFront = glm::normalize(lookTarget - camera.Position);
                 float camLerp = 1.0f - std::exp(-deltaTime * 6.0f);
                 camera.Position = glm::mix(prevPos, targetPos, camLerp);
                 camera.Front = glm::normalize(glm::mix(prevFront, targetFront, camLerp));

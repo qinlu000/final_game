@@ -174,14 +174,14 @@ int main()
 
     unsigned int checkerTex = CreateCheckerTexture();
     unsigned int stripeTex = CreateStripeTexture();
-    unsigned int metalTex = LoadTexture2D("assets/textures/metal.png");
-    unsigned int containerTex = LoadTexture2D("assets/textures/container.jpg");
-    if (metalTex == 0) metalTex = checkerTex;
-    if (containerTex == 0) containerTex = stripeTex;
+    unsigned int panelTex = LoadTexture2D("assets/textures/panel.ppm");
+    unsigned int hazardTex = LoadTexture2D("assets/textures/hazard.ppm");
+    if (panelTex == 0) panelTex = checkerTex;
+    if (hazardTex == 0) hazardTex = stripeTex;
     std::vector<TexturedProp> texturedProps;
     {
         TexturedProp crate;
-        crate.Texture = containerTex;
+        crate.Texture = hazardTex;
         crate.Object = std::make_unique<GameObject>(GameObject::CUBE);
         crate.Object->Position = glm::vec3(-6.5f, 0.4f, -12.0f);
         crate.Object->Scale = glm::vec3(1.8f, 1.2f, 1.8f);
@@ -189,7 +189,7 @@ int main()
         texturedProps.push_back(std::move(crate));
 
         TexturedProp sign;
-        sign.Texture = metalTex;
+        sign.Texture = panelTex;
         sign.Object = std::make_unique<GameObject>(GameObject::CUBE);
         sign.Object->Position = glm::vec3(7.5f, 0.9f, -15.0f);
         sign.Object->Scale = glm::vec3(3.6f, 1.4f, 0.2f);
@@ -206,7 +206,7 @@ int main()
         texturedProps.push_back(std::move(sign));
 
         TexturedProp panel;
-        panel.Texture = metalTex;
+        panel.Texture = panelTex;
         panel.Object = std::make_unique<GameObject>(GameObject::CUBE);
         panel.Object->Position = glm::vec3(0.0f, -0.41f, -6.0f);
         panel.Object->Scale = glm::vec3(6.0f, 0.2f, 4.2f);
@@ -214,7 +214,7 @@ int main()
         texturedProps.push_back(std::move(panel));
 
         TexturedProp billboard;
-        billboard.Texture = containerTex;
+        billboard.Texture = hazardTex;
         billboard.Object = std::make_unique<GameObject>(GameObject::CUBE);
         billboard.Object->Position = glm::vec3(-8.0f, 1.2f, -22.0f);
         billboard.Object->Scale = glm::vec3(4.0f, 1.8f, 0.2f);

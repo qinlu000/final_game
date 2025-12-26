@@ -13,6 +13,7 @@
 
 #include <iostream>
 #include <cmath>
+#include <algorithm>
 #include <string>
 #include <vector>
 #include <memory>
@@ -45,6 +46,11 @@ bool g_ObserveRequested = false;
 int g_TimeMode = 0;
 float g_TimeScale = 1.0f;
 bool g_TimeTogglePrev = false;
+float g_ObserveSpeed = 14.0f;
+glm::vec3 g_ObserveVelocity(0.0f);
+bool g_ObserveResetPrev = false;
+const float OBSERVE_SPEED_MIN = 2.0f;
+const float OBSERVE_SPEED_MAX = 80.0f;
 
 // --- Game State ---
 enum GameState { MENU, GAME, OBSERVE };
@@ -434,6 +440,7 @@ int main()
             camera.Yaw = -90.0f;
             camera.SyncVectors();
             firstMouse = true;
+            g_ObserveVelocity = glm::vec3(0.0f);
             g_TimeMode = 0;
             g_TimeScale = 1.0f;
             state = OBSERVE;
@@ -458,7 +465,7 @@ int main()
                 std::snprintf(
                     title,
                     sizeof(title),
-                    "OBSERVE MODE [%s] - WASD move, Q/E up/down, Mouse look, M menu, Enter start, T time",
+                    "OBSERVE MODE [%s] - WASD/Arrows move, Space/C or Q/E up/down, Shift fast, Ctrl slow, Alt fly, Wheel speed, R reset, M menu, Enter start, T time",
                     timeLabel
                 );
             } else if (world.GetPlayer().Health > 0) {
@@ -794,25 +801,68 @@ void mouse_callback(GLFWwindow* window, double xposIn, double yposIn)
 
 void scroll_callback(GLFWwindow* window, double xoffset, double yoffset)
 {
+    if (state == OBSERVE) {
+        g_ObserveSpeed = std::clamp(g_ObserveSpeed + static_cast<float>(yoffset) * 2.5f, OBSERVE_SPEED_MIN, OBSERVE_SPEED_MAX);
+        return;
+    }
     camera.ProcessMouseScroll(static_cast<float>(yoffset));
 }
 
 void processObserverCamera(GLFWwindow* window, float deltaTime)
 {
-    if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
-        camera.ProcessKeyboard(FORWARD, deltaTime);
-    if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
-        camera.ProcessKeyboard(BACKWARD, deltaTime);
-    if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
-        camera.ProcessKeyboard(LEFT, deltaTime);
-    if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
-        camera.ProcessKeyboard(RIGHT, deltaTime);
+    bool fast = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS;
+    bool slow = glfwGetKey(window, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_RIGHT_CONTROL) == GLFW_PRESS;
+    bool fly = glfwGetKey(window, GLFW_KEY_LEFT_ALT) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_RIGHT_ALT) == GLFW_PRESS;
 
-    float velocity = camera.MovementSpeed * deltaTime;
-    if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS)
-        camera.Position += camera.WorldUp * velocity;
-    if (glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS)
-        camera.Position -= camera.WorldUp * velocity;
+    glm::vec3 forward = camera.Front;
+    if (!fly) {
+        forward.y = 0.0f;
+        float len = glm::length(forward);
+        if (len < 0.001f) forward = glm::vec3(0.0f, 0.0f, -1.0f);
+        else forward /= len;
+    }
+    glm::vec3 right = glm::normalize(glm::cross(forward, camera.WorldUp));
+    if (glm::length(right) < 0.001f) right = camera.Right;
+
+    glm::vec3 moveDir(0.0f);
+    bool moveForward = glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS;
+    bool moveBackward = glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS;
+    bool moveLeft = glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS;
+    bool moveRight = glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS;
+    if (moveForward) moveDir += forward;
+    if (moveBackward) moveDir -= forward;
+    if (moveLeft) moveDir -= right;
+    if (moveRight) moveDir += right;
+
+    bool moveUp = glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS;
+    bool moveDown = glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_C) == GLFW_PRESS;
+    if (moveUp) moveDir += camera.WorldUp;
+    if (moveDown) moveDir -= camera.WorldUp;
+
+    float speed = g_ObserveSpeed;
+    if (fast) speed *= 3.0f;
+    if (slow) speed *= 0.35f;
+
+    glm::vec3 desired(0.0f);
+    if (glm::length(moveDir) > 0.001f) {
+        desired = glm::normalize(moveDir) * speed;
+    }
+
+    float accel = 10.0f;
+    float blend = 1.0f - std::exp(-accel * deltaTime);
+    g_ObserveVelocity = glm::mix(g_ObserveVelocity, desired, blend);
+    camera.Position += g_ObserveVelocity * deltaTime;
+
+    bool reset = glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS;
+    if (reset && !g_ObserveResetPrev) {
+        camera.Position = glm::vec3(0.0f, 16.0f, 24.0f);
+        camera.Pitch = -25.0f;
+        camera.Yaw = -90.0f;
+        camera.SyncVectors();
+        g_ObserveVelocity = glm::vec3(0.0f);
+        firstMouse = true;
+    }
+    g_ObserveResetPrev = reset;
 }
 
 void InitBloomFBOs(int width, int height) {

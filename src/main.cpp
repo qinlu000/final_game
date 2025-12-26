@@ -174,47 +174,74 @@ int main()
 
     unsigned int checkerTex = CreateCheckerTexture();
     unsigned int stripeTex = CreateStripeTexture();
-    unsigned int panelTex = LoadTexture2D("assets/textures/panel.ppm");
-    unsigned int hazardTex = LoadTexture2D("assets/textures/hazard.ppm");
+    unsigned int panelTex = LoadTexture2D("assets/textures/neon_panel.png");
+    if (panelTex == 0) panelTex = LoadTexture2D("assets/textures/panel.ppm");
+    unsigned int hazardTex = LoadTexture2D("assets/textures/neon_hazard.png");
+    if (hazardTex == 0) hazardTex = LoadTexture2D("assets/textures/hazard.ppm");
+    unsigned int adTex = LoadTexture2D("assets/textures/neon_ad.png");
     if (panelTex == 0) panelTex = checkerTex;
     if (hazardTex == 0) hazardTex = stripeTex;
+    if (adTex == 0) adTex = panelTex;
     std::vector<TexturedProp> texturedProps;
     {
-        TexturedProp crate;
-        crate.Texture = hazardTex;
-        crate.Object = std::make_unique<GameObject>(GameObject::CUBE);
-        crate.Object->Position = glm::vec3(-6.5f, 0.4f, -12.0f);
-        crate.Object->Scale = glm::vec3(1.8f, 1.2f, 1.8f);
-        crate.Object->Color = glm::vec3(1.0f);
-        texturedProps.push_back(std::move(crate));
+        // Neon charging station (fits cyber/arena vibe)
+        TexturedProp station;
+        station.Texture = panelTex;
+        station.Object = std::make_unique<GameObject>(GameObject::CUBE);
+        station.Object->Position = glm::vec3(-6.8f, 0.35f, -12.5f);
+        station.Object->Scale = glm::vec3(1.4f, 0.7f, 1.0f);
+        station.Object->Color = glm::vec3(1.0f);
+        station.Object->EmissiveBoost = 0.05f;
+        {
+            GameObject* pillar = new GameObject(GameObject::CUBE);
+            pillar->Position = glm::vec3(0.45f, 1.0f, 0.0f);
+            pillar->Scale = glm::vec3(0.25f, 1.4f, 0.25f);
+            pillar->Color = glm::vec3(0.15f, 0.15f, 0.18f);
+            station.Object->AddChild(pillar);
+
+            GameObject* screen = new GameObject(GameObject::CUBE);
+            screen->Position = glm::vec3(0.62f, 1.5f, 0.0f);
+            screen->Scale = glm::vec3(0.18f, 0.55f, 0.8f);
+            screen->Color = glm::vec3(1.0f);
+            screen->EmissiveBoost = 0.2f;
+            pillar->AddChild(screen);
+        }
+        texturedProps.push_back(std::move(station));
 
         TexturedProp sign;
-        sign.Texture = panelTex;
+        sign.Texture = adTex;
         sign.Object = std::make_unique<GameObject>(GameObject::CUBE);
-        sign.Object->Position = glm::vec3(7.5f, 0.9f, -15.0f);
-        sign.Object->Scale = glm::vec3(3.6f, 1.4f, 0.2f);
+        sign.Object->Position = glm::vec3(7.5f, 1.1f, -15.0f);
+        sign.Object->Scale = glm::vec3(4.2f, 1.7f, 0.18f);
         sign.Object->Rotation.y = -12.0f;
         sign.Object->Color = glm::vec3(1.0f);
-        sign.Object->EmissiveBoost = 0.1f;
+        sign.Object->EmissiveBoost = 0.18f;
         {
             GameObject* pole = new GameObject(GameObject::CUBE);
             pole->Position = glm::vec3(-1.6f, -0.7f, 0.0f);
             pole->Scale = glm::vec3(0.15f, 1.4f, 0.15f);
             pole->Color = glm::vec3(0.2f, 0.2f, 0.2f);
             sign.Object->AddChild(pole);
+
+            GameObject* pole2 = new GameObject(GameObject::CUBE);
+            pole2->Position = glm::vec3(1.6f, -0.7f, 0.0f);
+            pole2->Scale = glm::vec3(0.15f, 1.4f, 0.15f);
+            pole2->Color = glm::vec3(0.2f, 0.2f, 0.2f);
+            sign.Object->AddChild(pole2);
         }
         texturedProps.push_back(std::move(sign));
 
         TexturedProp panel;
-        panel.Texture = panelTex;
+        panel.Texture = hazardTex;
         panel.Object = std::make_unique<GameObject>(GameObject::CUBE);
-        panel.Object->Position = glm::vec3(0.0f, -0.41f, -6.0f);
-        panel.Object->Scale = glm::vec3(6.0f, 0.2f, 4.2f);
+        panel.Object->Position = glm::vec3(0.0f, -0.41f, -7.0f);
+        panel.Object->Scale = glm::vec3(7.5f, 0.2f, 4.5f);
         panel.Object->Color = glm::vec3(1.0f);
+        panel.Object->EmissiveBoost = 0.05f;
         texturedProps.push_back(std::move(panel));
 
         TexturedProp billboard;
-        billboard.Texture = hazardTex;
+        billboard.Texture = panelTex;
         billboard.Object = std::make_unique<GameObject>(GameObject::CUBE);
         billboard.Object->Position = glm::vec3(-8.0f, 1.2f, -22.0f);
         billboard.Object->Scale = glm::vec3(4.0f, 1.8f, 0.2f);
@@ -227,6 +254,13 @@ int main()
             stand->Scale = glm::vec3(0.25f, 1.2f, 0.25f);
             stand->Color = glm::vec3(0.15f, 0.15f, 0.15f);
             billboard.Object->AddChild(stand);
+
+            GameObject* cap = new GameObject(GameObject::CUBE);
+            cap->Position = glm::vec3(0.0f, 1.1f, 0.0f);
+            cap->Scale = glm::vec3(1.1f, 0.12f, 0.25f);
+            cap->Color = glm::vec3(0.0f, 1.0f, 0.8f);
+            cap->EmissiveBoost = 0.35f;
+            billboard.Object->AddChild(cap);
         }
         texturedProps.push_back(std::move(billboard));
     }

@@ -52,6 +52,8 @@ uniform sampler2D dirShadowMap;
 uniform sampler2D spotShadowMap;
 uniform mat4 dirLightSpaceMatrix;
 uniform mat4 spotLightSpaceMatrix;
+uniform sampler2D diffuseMap;
+uniform bool useTexture;
 
 // Function Prototypes
 float SampleShadow(sampler2D shadowMap, vec4 fragPosLightSpace, float bias);
@@ -84,6 +86,11 @@ void main()
     } else {
         // Tank / Objects: small emission to be visible in dark
         emission = 0.1;
+    }
+
+    if (useTexture) {
+        vec3 texColor = texture(diffuseMap, TexCoords).rgb;
+        baseCol *= texColor;
     }
 
     // Phase 1: Directional Light + Shadow

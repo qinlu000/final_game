@@ -187,22 +187,22 @@ public:
 
         // Main Tube
         GameObject* tube = new GameObject(GameObject::CYLINDER);
-        tube->Position = glm::vec3(0.0f, 0.0f, 0.8f); 
+        tube->Position = glm::vec3(0.0f, 0.0f, 1.0f); 
         tube->Rotation = glm::vec3(90.0f, 0.0f, 0.0f);
-        tube->Scale = glm::vec3(0.15f, 1.2f, 0.15f); // Long thin
+        tube->Scale = glm::vec3(0.15f, 1.6f, 0.15f); // Longer tube
         tube->Color = glm::vec3(0.3f, 0.3f, 0.35f);
         Barrel->AddChild(tube);
         
         // Muzzle
         GameObject* muzzle = new GameObject(GameObject::CUBE);
-        muzzle->Position = glm::vec3(0.0f, 0.0f, 1.5f); 
+        muzzle->Position = glm::vec3(0.0f, 0.0f, 1.9f); 
         muzzle->Scale = glm::vec3(0.2f, 0.2f, 0.25f); 
         muzzle->Color = glm::vec3(0.1f, 0.1f, 0.1f);
         Barrel->AddChild(muzzle);
         
         // Ring
         GameObject* ring = new GameObject(GameObject::CYLINDER);
-        ring->Position = glm::vec3(0.0f, 0.0f, 0.4f);
+        ring->Position = glm::vec3(0.0f, 0.0f, 0.6f);
         ring->Rotation = glm::vec3(90.0f, 0.0f, 0.0f);
         ring->Scale = glm::vec3(0.18f, 0.1f, 0.18f);
         ring->Color = glm::vec3(0.0f, 1.0f, 1.0f);
@@ -210,16 +210,35 @@ public:
 
         // --- 7. Radar ---
         Radar = new GameObject(GameObject::CUBE); 
-        Radar->Position = glm::vec3(0.3f, 0.4f, -0.3f); 
-        Radar->Scale = glm::vec3(0.05f, 0.2f, 0.05f); 
+        Radar->Position = glm::vec3(0.4f, 0.45f, -0.35f); 
+        Radar->Scale = glm::vec3(0.12f, 0.45f, 0.12f); 
         Radar->Color = glm::vec3(0.5f, 0.5f, 0.5f);
         Turret->AddChild(Radar);
 
         GameObject* dish = new GameObject(GameObject::CUBE);
-        dish->Position = glm::vec3(0.0f, 0.1f, 0.0f);
-        dish->Scale = glm::vec3(0.3f, 0.3f, 0.05f);
+        dish->Position = glm::vec3(0.0f, 0.25f, 0.0f);
+        dish->Scale = glm::vec3(0.7f, 0.7f, 0.08f);
         dish->Color = glm::vec3(0.9f, 0.0f, 0.0f); 
         Radar->AddChild(dish);
+
+        GameObject* rim = new GameObject(GameObject::CYLINDER);
+        rim->Position = glm::vec3(0.0f, 0.25f, 0.05f);
+        rim->Rotation = glm::vec3(90.0f, 0.0f, 0.0f);
+        rim->Scale = glm::vec3(0.38f, 0.04f, 0.38f);
+        rim->Color = glm::vec3(0.0f, 0.9f, 0.9f);
+        Radar->AddChild(rim);
+
+        GameObject* arm = new GameObject(GameObject::CUBE);
+        arm->Position = glm::vec3(0.0f, 0.1f, 0.05f);
+        arm->Scale = glm::vec3(0.08f, 0.25f, 0.08f);
+        arm->Color = glm::vec3(0.4f, 0.4f, 0.4f);
+        Radar->AddChild(arm);
+
+        GameObject* antenna = new GameObject(GameObject::CUBE);
+        antenna->Position = glm::vec3(0.0f, 0.45f, 0.08f);
+        antenna->Scale = glm::vec3(0.03f, 0.18f, 0.03f);
+        antenna->Color = glm::vec3(0.8f, 0.8f, 0.8f);
+        Radar->AddChild(antenna);
     }
 
     ~Tank() {

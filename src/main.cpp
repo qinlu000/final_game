@@ -15,6 +15,7 @@
 #include <cmath>
 #include <string>
 #include <vector>
+#include <vector>
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 void mouse_callback(GLFWwindow* window, double xpos, double ypos);
@@ -29,6 +30,8 @@ void RenderMenuText(Shader& shader, unsigned int vao, unsigned int vbo, int sele
 float MeasureTextWidth(const char* text, float scale);
 void BuildTextVertices(std::vector<float>& verts, float x, float y, float scale, const char* text);
 glm::vec2 ProjectToScreen(const glm::vec3& worldPos, const glm::mat4& view, const glm::mat4& projection);
+unsigned int CreateCheckerTexture();
+unsigned int CreateStripeTexture();
 
 // settings
 unsigned int SCR_WIDTH = 1200;
@@ -75,9 +78,9 @@ unsigned int uiVBO = 0;
 
 const int DIR_SHADOW_SIZE = 2048;
 const int SPOT_SHADOW_SIZE = 1024;
-const float GAME_CAM_DISTANCE = 11.5f;
-const float GAME_CAM_HEIGHT = 6.0f;
-const float GAME_CAM_PITCH = -20.0f;
+const float GAME_CAM_DISTANCE = 12.5f;
+const float GAME_CAM_HEIGHT = 7.0f;
+const float GAME_CAM_PITCH = -23.0f;
 
 int main()
 {
@@ -121,6 +124,7 @@ int main()
     lightingShader.use();
     lightingShader.setInt("dirShadowMap", 2);
     lightingShader.setInt("spotShadowMap", 3);
+    lightingShader.setInt("diffuseMap", 0);
 
     Shader uiTextShader("assets/shaders/ui_text.vs", "assets/shaders/ui_text.fs");
     glGenVertexArrays(1, &uiVAO);
@@ -160,6 +164,23 @@ int main()
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3 * sizeof(float)));
 
     char uniformName[64];
+
+    unsigned int checkerTex = CreateCheckerTexture();
+    unsigned int stripeTex = CreateStripeTexture();
+    std::vector<std::unique_ptr<GameObject>> texturedProps;
+    {
+        auto crate = std::make_unique<GameObject>(GameObject::CUBE);
+        crate->Position = glm::vec3(-6.0f, 0.6f, -16.0f);
+        crate->Scale = glm::vec3(1.8f, 1.2f, 1.8f);
+        crate->Color = glm::vec3(1.0f);
+        texturedProps.push_back(std::move(crate));
+
+        auto sign = std::make_unique<GameObject>(GameObject::CUBE);
+        sign->Position = glm::vec3(6.5f, 1.6f, -18.0f);
+        sign->Scale = glm::vec3(3.5f, 2.0f, 0.2f);
+        sign->Color = glm::vec3(1.0f);
+        texturedProps.push_back(std::move(sign));
+    }
 
     while (!glfwWindowShouldClose(window))
     {
@@ -341,6 +362,7 @@ int main()
         glActiveTexture(GL_TEXTURE3);
         glBindTexture(GL_TEXTURE_2D, spotShadowMap);
 
+        lightingShader.setBool("useTexture", false);
         lightingShader.setVec3("viewPos", camera.Position);
         lightingShader.setVec3("dirLight.direction", -0.2f, -1.0f, -0.3f);
         lightingShader.setVec3("dirLight.ambient", 0.05f, 0.05f, 0.05f);
@@ -417,6 +439,14 @@ int main()
         if (state == MENU) {
             RenderMenuUI(lightingShader, g_MenuSelection, g_EffectTime);
         }
+
+        glActiveTexture(GL_TEXTURE0);
+        lightingShader.setBool("useTexture", true);
+        glBindTexture(GL_TEXTURE_2D, checkerTex);
+        texturedProps[0]->Draw(lightingShader);
+        glBindTexture(GL_TEXTURE_2D, stripeTex);
+        texturedProps[1]->Draw(lightingShader);
+        lightingShader.setBool("useTexture", false);
 
         lightingShader.setBool("isFloor", true);
         lightingShader.setFloat("emissiveBoost", 0.0f);
@@ -887,4 +917,62 @@ void RenderMenuText(Shader& shader, unsigned int vao, unsigned int vbo, int sele
     glBufferData(GL_ARRAY_BUFFER, barVerts.size() * sizeof(float), barVerts.data(), GL_DYNAMIC_DRAW);
     glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(barVerts.size() / 2));
     glBindVertexArray(0);
+}
+
+unsigned int CreateCheckerTexture() {
+    const int size = 64;
+    const int cell = 8;
+    std::vector<unsigned char> data(size * size * 3);
+
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            bool odd = ((x / cell) + (y / cell)) % 2 == 1;
+            unsigned char value = odd ? 220 : 40;
+            size_t idx = (y * size + x) * 3;
+            data[idx + 0] = value;
+            data[idx + 1] = value;
+            data[idx + 2] = value;
+        }
+    }
+
+    unsigned int tex = 0;
+    glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, size, size, 0, GL_RGB, GL_UNSIGNED_BYTE, data.data());
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    return tex;
+}
+
+unsigned int CreateStripeTexture() {
+    const int size = 64;
+    const int stripe = 6;
+    std::vector<unsigned char> data(size * size * 3);
+
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            bool band = ((x + y) / stripe) % 2 == 0;
+            unsigned char r = band ? 230 : 20;
+            unsigned char g = band ? 180 : 20;
+            unsigned char b = band ? 30 : 20;
+            size_t idx = (y * size + x) * 3;
+            data[idx + 0] = r;
+            data[idx + 1] = g;
+            data[idx + 2] = b;
+        }
+    }
+
+    unsigned int tex = 0;
+    glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, size, size, 0, GL_RGB, GL_UNSIGNED_BYTE, data.data());
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    return tex;
 }

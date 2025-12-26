@@ -81,8 +81,8 @@ int World::GetWaveIndex() const {
 void World::SpawnWave() {
     float twoPi = 6.283185f;
     std::uniform_real_distribution<float> fullAngleDist(0.0f, twoPi);
-    float baseRadius = 14.0f + waveIndex * 1.2f;
-    std::uniform_real_distribution<float> radiusDist(baseRadius, baseRadius + 6.0f);
+    float baseRadius = 20.0f + waveIndex * 1.4f;
+    std::uniform_real_distribution<float> radiusDist(baseRadius, baseRadius + 10.0f);
 
     int count = 3 + waveIndex * 2;
     if (count > 18) count = 18;
@@ -90,12 +90,12 @@ void World::SpawnWave() {
     float playerYaw = glm::radians(player.Root->Rotation.y);
     glm::vec3 forward(-std::sin(playerYaw), 0.0f, -std::cos(playerYaw));
     float forwardAngle = std::atan2(forward.x, forward.z);
-    float frontSpread = glm::radians(70.0f);
+    float frontSpread = glm::radians(55.0f);
     std::uniform_real_distribution<float> frontOffset(-frontSpread, frontSpread);
     std::uniform_real_distribution<float> frontChance(0.0f, 1.0f);
 
     for (int i = 0; i < count; ++i) {
-        float angle = (frontChance(rng) < 0.7f) ? (forwardAngle + frontOffset(rng)) : fullAngleDist(rng);
+        float angle = (frontChance(rng) < 0.85f) ? (forwardAngle + frontOffset(rng)) : fullAngleDist(rng);
         float radius = radiusDist(rng);
         glm::vec3 pos(radius * std::cos(angle), 0.0f, radius * std::sin(angle));
 

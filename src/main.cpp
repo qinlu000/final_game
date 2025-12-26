@@ -174,16 +174,38 @@ int main()
     unsigned int warningTex = LoadTexture2D("assets/textures/neon_warning.png");
     unsigned int holoTex = LoadTexture2D("assets/textures/neon_holo.png");
     unsigned int platingTex = LoadTexture2D("assets/textures/neon_plating.png");
+    unsigned int stageTex = LoadTexture2D("assets/textures/neon_stage.png");
     if (circuitTex == 0) circuitTex = checkerTex;
     if (warningTex == 0) warningTex = stripeTex;
     if (holoTex == 0) holoTex = circuitTex;
     if (platingTex == 0) platingTex = circuitTex;
+    if (stageTex == 0) stageTex = circuitTex;
 
     std::vector<std::unique_ptr<GameObject>> sceneProps;
     {
+        // Display platform (separate showcase area)
+        auto stage = std::make_unique<GameObject>(GameObject::CUBE);
+        stage->Position = glm::vec3(0.0f, -0.46f, -44.0f);
+        stage->Scale = glm::vec3(36.0f, 0.18f, 14.0f);
+        stage->Color = glm::vec3(1.0f);
+        stage->EmissiveBoost = 0.06f;
+        stage->UseTexture = true;
+        stage->Texture = stageTex;
+        {
+            GameObject* trim = new GameObject(GameObject::CUBE);
+            trim->Position = glm::vec3(0.0f, 0.12f, 0.0f);
+            trim->Scale = glm::vec3(1.02f, 0.25f, 1.02f);
+            trim->Color = glm::vec3(1.0f);
+            trim->EmissiveBoost = 0.18f;
+            trim->UseTexture = true;
+            trim->Texture = holoTex;
+            stage->AddChild(trim);
+        }
+        sceneProps.push_back(std::move(stage));
+
         // Core Prop 1: Power core (base + column + glow ring)
         auto powerCore = std::make_unique<GameObject>(GameObject::CUBE);
-        powerCore->Position = glm::vec3(-6.4f, 0.12f, -12.0f);
+        powerCore->Position = glm::vec3(-16.0f, -0.245f, -42.0f);
         powerCore->Scale = glm::vec3(2.4f, 0.25f, 2.4f);
         powerCore->Color = glm::vec3(1.0f);
         powerCore->EmissiveBoost = 0.08f;
@@ -228,7 +250,8 @@ int main()
 
         // Core Prop 2: Command console (angled screen + side panels)
         auto console = std::make_unique<GameObject>(GameObject::CUBE);
-        console->Position = glm::vec3(5.8f, 0.35f, -10.5f);
+        console->Position = glm::vec3(16.0f, -0.07f, -42.0f);
+        console->Rotation.y = 180.0f;
         console->Scale = glm::vec3(2.2f, 0.6f, 1.3f);
         console->Color = glm::vec3(1.0f);
         console->EmissiveBoost = 0.02f;
@@ -291,7 +314,8 @@ int main()
 
         // Core Prop 3: Beacon gate (two pylons + bridge)
         auto gate = std::make_unique<GameObject>(GameObject::CUBE);
-        gate->Position = glm::vec3(0.0f, 0.12f, -18.5f);
+        gate->Position = glm::vec3(0.0f, -0.23f, -46.0f);
+        gate->Rotation.y = 180.0f;
         gate->Scale = glm::vec3(5.0f, 0.28f, 2.8f);
         gate->Color = glm::vec3(1.0f);
         gate->EmissiveBoost = 0.06f;

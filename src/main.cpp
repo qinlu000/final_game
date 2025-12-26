@@ -26,11 +26,7 @@ void processInput(GLFWwindow* window);
 void processObserverCamera(GLFWwindow* window, float deltaTime);
 void InitBloomFBOs(int width, int height);
 void InitShadowMap(unsigned int& fbo, unsigned int& depthMap, int size);
-struct TexturedProp {
-    std::unique_ptr<GameObject> Object;
-    unsigned int Texture = 0;
-};
-void RenderSceneDepth(Shader& depthShader, World& world, const std::vector<TexturedProp>& props);
+void RenderSceneDepth(Shader& depthShader, World& world, const std::vector<std::unique_ptr<GameObject>>& props);
 void RenderMenuUI(Shader& shader, int selection, float time);
 void RenderMenuText(Shader& shader, unsigned int vao, unsigned int vbo, int selection, const glm::mat4& view, const glm::mat4& projection);
 float MeasureTextWidth(const char* text, float scale);
@@ -179,90 +175,127 @@ int main()
     unsigned int hazardTex = LoadTexture2D("assets/textures/neon_hazard.png");
     if (hazardTex == 0) hazardTex = LoadTexture2D("assets/textures/hazard.ppm");
     unsigned int adTex = LoadTexture2D("assets/textures/neon_ad.png");
+    unsigned int metalTex = LoadTexture2D("assets/textures/neon_metal.png");
+    unsigned int gridTex = LoadTexture2D("assets/textures/neon_grid.png");
     if (panelTex == 0) panelTex = checkerTex;
     if (hazardTex == 0) hazardTex = stripeTex;
     if (adTex == 0) adTex = panelTex;
-    std::vector<TexturedProp> texturedProps;
+    if (metalTex == 0) metalTex = panelTex;
+    if (gridTex == 0) gridTex = hazardTex;
+
+    std::vector<std::unique_ptr<GameObject>> sceneProps;
     {
-        // Neon charging station (fits cyber/arena vibe)
-        TexturedProp station;
-        station.Texture = panelTex;
-        station.Object = std::make_unique<GameObject>(GameObject::CUBE);
-        station.Object->Position = glm::vec3(-6.8f, 0.35f, -12.5f);
-        station.Object->Scale = glm::vec3(1.4f, 0.7f, 1.0f);
-        station.Object->Color = glm::vec3(1.0f);
-        station.Object->EmissiveBoost = 0.05f;
+        // Core Prop 1: Neon charging station (multi-texture + simple shapes)
+        auto station = std::make_unique<GameObject>(GameObject::CUBE);
+        station->Position = glm::vec3(-6.8f, 0.35f, -12.5f);
+        station->Scale = glm::vec3(1.6f, 0.7f, 1.1f);
+        station->Color = glm::vec3(1.0f);
+        station->EmissiveBoost = 0.05f;
+        station->UseTexture = true;
+        station->Texture = panelTex;
         {
-            GameObject* pillar = new GameObject(GameObject::CUBE);
-            pillar->Position = glm::vec3(0.45f, 1.0f, 0.0f);
-            pillar->Scale = glm::vec3(0.25f, 1.4f, 0.25f);
-            pillar->Color = glm::vec3(0.15f, 0.15f, 0.18f);
-            station.Object->AddChild(pillar);
+            GameObject* pillar = new GameObject(GameObject::CYLINDER);
+            pillar->Position = glm::vec3(0.55f, 1.0f, 0.0f);
+            pillar->Scale = glm::vec3(0.22f, 1.45f, 0.22f);
+            pillar->Color = glm::vec3(1.0f);
+            pillar->UseTexture = true;
+            pillar->Texture = metalTex;
+            station->AddChild(pillar);
 
             GameObject* screen = new GameObject(GameObject::CUBE);
-            screen->Position = glm::vec3(0.62f, 1.5f, 0.0f);
-            screen->Scale = glm::vec3(0.18f, 0.55f, 0.8f);
+            screen->Position = glm::vec3(0.72f, 1.55f, 0.0f);
+            screen->Scale = glm::vec3(0.16f, 0.6f, 0.85f);
             screen->Color = glm::vec3(1.0f);
-            screen->EmissiveBoost = 0.2f;
+            screen->EmissiveBoost = 0.25f;
+            screen->UseTexture = true;
+            screen->Texture = adTex;
             pillar->AddChild(screen);
-        }
-        texturedProps.push_back(std::move(station));
 
-        TexturedProp sign;
-        sign.Texture = adTex;
-        sign.Object = std::make_unique<GameObject>(GameObject::CUBE);
-        sign.Object->Position = glm::vec3(7.5f, 1.1f, -15.0f);
-        sign.Object->Scale = glm::vec3(4.2f, 1.7f, 0.18f);
-        sign.Object->Rotation.y = -12.0f;
-        sign.Object->Color = glm::vec3(1.0f);
-        sign.Object->EmissiveBoost = 0.18f;
+            GameObject* cable = new GameObject(GameObject::CYLINDER);
+            cable->Position = glm::vec3(-0.45f, 0.55f, 0.5f);
+            cable->Rotation.z = 90.0f;
+            cable->Scale = glm::vec3(0.08f, 1.0f, 0.08f);
+            cable->Color = glm::vec3(1.0f);
+            cable->UseTexture = true;
+            cable->Texture = gridTex;
+            station->AddChild(cable);
+        }
+        sceneProps.push_back(std::move(station));
+
+        // Core Prop 2: Billboard (multi-texture frame + poles)
+        auto billboard = std::make_unique<GameObject>(GameObject::CUBE);
+        billboard->Position = glm::vec3(8.2f, 1.6f, -18.0f);
+        billboard->Scale = glm::vec3(4.8f, 2.1f, 0.16f);
+        billboard->Rotation.y = -18.0f;
+        billboard->Color = glm::vec3(1.0f);
+        billboard->EmissiveBoost = 0.2f;
+        billboard->UseTexture = true;
+        billboard->Texture = adTex;
         {
-            GameObject* pole = new GameObject(GameObject::CUBE);
-            pole->Position = glm::vec3(-1.6f, -0.7f, 0.0f);
-            pole->Scale = glm::vec3(0.15f, 1.4f, 0.15f);
-            pole->Color = glm::vec3(0.2f, 0.2f, 0.2f);
-            sign.Object->AddChild(pole);
+            GameObject* frame = new GameObject(GameObject::CUBE);
+            frame->Position = glm::vec3(0.0f, 0.0f, 0.0f);
+            frame->Scale = glm::vec3(1.02f, 1.05f, 1.6f);
+            frame->Color = glm::vec3(1.0f);
+            frame->EmissiveBoost = 0.05f;
+            frame->UseTexture = true;
+            frame->Texture = metalTex;
+            billboard->AddChild(frame);
 
-            GameObject* pole2 = new GameObject(GameObject::CUBE);
-            pole2->Position = glm::vec3(1.6f, -0.7f, 0.0f);
-            pole2->Scale = glm::vec3(0.15f, 1.4f, 0.15f);
-            pole2->Color = glm::vec3(0.2f, 0.2f, 0.2f);
-            sign.Object->AddChild(pole2);
+            GameObject* poleL = new GameObject(GameObject::CYLINDER);
+            poleL->Position = glm::vec3(-1.9f, -1.5f, 0.0f);
+            poleL->Scale = glm::vec3(0.18f, 2.0f, 0.18f);
+            poleL->Color = glm::vec3(1.0f);
+            poleL->UseTexture = true;
+            poleL->Texture = metalTex;
+            billboard->AddChild(poleL);
+
+            GameObject* poleR = new GameObject(GameObject::CYLINDER);
+            poleR->Position = glm::vec3(1.9f, -1.5f, 0.0f);
+            poleR->Scale = glm::vec3(0.18f, 2.0f, 0.18f);
+            poleR->Color = glm::vec3(1.0f);
+            poleR->UseTexture = true;
+            poleR->Texture = metalTex;
+            billboard->AddChild(poleR);
+
+            GameObject* lightBar = new GameObject(GameObject::CUBE);
+            lightBar->Position = glm::vec3(0.0f, 1.15f, 0.0f);
+            lightBar->Scale = glm::vec3(1.0f, 0.09f, 1.8f);
+            lightBar->Color = glm::vec3(1.0f);
+            lightBar->EmissiveBoost = 0.35f;
+            lightBar->UseTexture = true;
+            lightBar->Texture = gridTex;
+            billboard->AddChild(lightBar);
         }
-        texturedProps.push_back(std::move(sign));
+        sceneProps.push_back(std::move(billboard));
 
-        TexturedProp panel;
-        panel.Texture = hazardTex;
-        panel.Object = std::make_unique<GameObject>(GameObject::CUBE);
-        panel.Object->Position = glm::vec3(0.0f, -0.41f, -7.0f);
-        panel.Object->Scale = glm::vec3(7.5f, 0.2f, 4.5f);
-        panel.Object->Color = glm::vec3(1.0f);
-        panel.Object->EmissiveBoost = 0.05f;
-        texturedProps.push_back(std::move(panel));
-
-        TexturedProp billboard;
-        billboard.Texture = panelTex;
-        billboard.Object = std::make_unique<GameObject>(GameObject::CUBE);
-        billboard.Object->Position = glm::vec3(-8.0f, 1.2f, -22.0f);
-        billboard.Object->Scale = glm::vec3(4.0f, 1.8f, 0.2f);
-        billboard.Object->Rotation.y = 15.0f;
-        billboard.Object->Color = glm::vec3(1.0f);
-        billboard.Object->EmissiveBoost = 0.05f;
+        // Core Prop 3: Hazard platform / objective pad
+        auto hazardPad = std::make_unique<GameObject>(GameObject::CUBE);
+        hazardPad->Position = glm::vec3(0.0f, -0.41f, -7.0f);
+        hazardPad->Scale = glm::vec3(7.2f, 0.22f, 4.2f);
+        hazardPad->Color = glm::vec3(1.0f);
+        hazardPad->EmissiveBoost = 0.08f;
+        hazardPad->UseTexture = true;
+        hazardPad->Texture = hazardTex;
         {
-            GameObject* stand = new GameObject(GameObject::CUBE);
-            stand->Position = glm::vec3(0.0f, -1.2f, 0.0f);
-            stand->Scale = glm::vec3(0.25f, 1.2f, 0.25f);
-            stand->Color = glm::vec3(0.15f, 0.15f, 0.15f);
-            billboard.Object->AddChild(stand);
+            GameObject* border = new GameObject(GameObject::CUBE);
+            border->Position = glm::vec3(0.0f, 0.12f, 0.0f);
+            border->Scale = glm::vec3(1.02f, 0.25f, 1.02f);
+            border->Color = glm::vec3(1.0f);
+            border->EmissiveBoost = 0.12f;
+            border->UseTexture = true;
+            border->Texture = panelTex;
+            hazardPad->AddChild(border);
 
-            GameObject* cap = new GameObject(GameObject::CUBE);
-            cap->Position = glm::vec3(0.0f, 1.1f, 0.0f);
-            cap->Scale = glm::vec3(1.1f, 0.12f, 0.25f);
-            cap->Color = glm::vec3(0.0f, 1.0f, 0.8f);
-            cap->EmissiveBoost = 0.35f;
-            billboard.Object->AddChild(cap);
+            GameObject* beacon = new GameObject(GameObject::CYLINDER);
+            beacon->Position = glm::vec3(-2.8f, 0.6f, 1.4f);
+            beacon->Scale = glm::vec3(0.16f, 0.8f, 0.16f);
+            beacon->Color = glm::vec3(1.0f);
+            beacon->EmissiveBoost = 0.25f;
+            beacon->UseTexture = true;
+            beacon->Texture = gridTex;
+            hazardPad->AddChild(beacon);
         }
-        texturedProps.push_back(std::move(billboard));
+        sceneProps.push_back(std::move(hazardPad));
     }
 
     while (!glfwWindowShouldClose(window))
@@ -419,13 +452,13 @@ int main()
         glViewport(0, 0, DIR_SHADOW_SIZE, DIR_SHADOW_SIZE);
         glBindFramebuffer(GL_FRAMEBUFFER, dirShadowFBO);
         glClear(GL_DEPTH_BUFFER_BIT);
-        RenderSceneDepth(depthShader, world, texturedProps);
+        RenderSceneDepth(depthShader, world, sceneProps);
 
         depthShader.setMat4("lightSpaceMatrix", spotLightSpaceMatrix);
         glViewport(0, 0, SPOT_SHADOW_SIZE, SPOT_SHADOW_SIZE);
         glBindFramebuffer(GL_FRAMEBUFFER, spotShadowFBO);
         glClear(GL_DEPTH_BUFFER_BIT);
-        RenderSceneDepth(depthShader, world, texturedProps);
+        RenderSceneDepth(depthShader, world, sceneProps);
 
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(0, 0, SCR_WIDTH, SCR_HEIGHT);
@@ -523,15 +556,11 @@ int main()
             RenderMenuUI(lightingShader, g_MenuSelection, g_EffectTime);
         }
 
-        glActiveTexture(GL_TEXTURE0);
-        lightingShader.setBool("useTexture", true);
-        for (const auto& prop : texturedProps) {
-            if (!prop.Object || prop.Texture == 0) continue;
-            glBindTexture(GL_TEXTURE_2D, prop.Texture);
-            prop.Object->Draw(lightingShader);
+        for (const auto& prop : sceneProps) {
+            if (prop) prop->Draw(lightingShader);
         }
-        lightingShader.setBool("useTexture", false);
 
+        lightingShader.setBool("useTexture", false);
         lightingShader.setBool("isFloor", true);
         lightingShader.setFloat("emissiveBoost", 0.0f);
         glm::mat4 model = glm::mat4(1.0f);
@@ -795,7 +824,7 @@ void InitShadowMap(unsigned int& fbo, unsigned int& depthMap, int size) {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-void RenderSceneDepth(Shader& depthShader, World& world, const std::vector<TexturedProp>& props) {
+void RenderSceneDepth(Shader& depthShader, World& world, const std::vector<std::unique_ptr<GameObject>>& props) {
     world.GetPlayer().Draw(depthShader);
     for (const auto& enemy : world.GetEnemies()) {
         enemy->Draw(depthShader);
@@ -804,7 +833,7 @@ void RenderSceneDepth(Shader& depthShader, World& world, const std::vector<Textu
         if (pickup.Object) pickup.Object->Draw(depthShader);
     }
     for (const auto& prop : props) {
-        if (prop.Object) prop.Object->Draw(depthShader);
+        if (prop) prop->Draw(depthShader);
     }
 
     glm::mat4 model = glm::mat4(1.0f);

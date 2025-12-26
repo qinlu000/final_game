@@ -16,6 +16,10 @@ public:
     glm::vec3 Color;    // Neon color
     float EmissiveBoost;
 
+    // Optional texture (shared sampler2D diffuseMap at texture unit 0)
+    bool UseTexture = false;
+    unsigned int Texture = 0;
+
     // Hierarchy
     GameObject* Parent;
     std::vector<GameObject*> Children;
@@ -76,6 +80,11 @@ public:
             shader.setMat4("model", globalModel);
             shader.setVec3("objectColor", Color);
             shader.setFloat("emissiveBoost", EmissiveBoost);
+            shader.setBool("useTexture", UseTexture && Texture != 0);
+            if (UseTexture && Texture != 0) {
+                glActiveTexture(GL_TEXTURE0);
+                glBindTexture(GL_TEXTURE_2D, Texture);
+            }
             
             if (Shape == CUBE) Geometry::renderCube();
             else if (Shape == CYLINDER) Geometry::renderCylinder();

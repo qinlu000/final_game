@@ -34,7 +34,7 @@ The `CMakeLists.txt` is configured to **automatically download** these dependenc
 *   Neon emissive glow + fresnel edge highlight
 *   Animated scanline floor grid + HDR/Bloom
 *   Directional + spotlight shadow mapping
-*   Textured props (procedural + image-based PPM textures)
+*   Textured props (procedural + image-based PNG/JPG textures)
 
 ### How to Build
 1.  Open this folder in a terminal.

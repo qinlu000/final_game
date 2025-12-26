@@ -15,9 +15,9 @@
 #include <cmath>
 #include <string>
 #include <vector>
-#include <fstream>
 #include <memory>
-#include <vector>
+
+#include "stb_image.h"
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 void mouse_callback(GLFWwindow* window, double xpos, double ypos);
@@ -38,7 +38,7 @@ void BuildTextVertices(std::vector<float>& verts, float x, float y, float scale,
 glm::vec2 ProjectToScreen(const glm::vec3& worldPos, const glm::mat4& view, const glm::mat4& projection);
 unsigned int CreateCheckerTexture();
 unsigned int CreateStripeTexture();
-unsigned int LoadPPMTexture(const std::string& path);
+unsigned int LoadTexture2D(const std::string& path);
 
 // settings
 unsigned int SCR_WIDTH = 1200;
@@ -174,44 +174,60 @@ int main()
 
     unsigned int checkerTex = CreateCheckerTexture();
     unsigned int stripeTex = CreateStripeTexture();
-    unsigned int panelTex = LoadPPMTexture("assets/textures/panel.ppm");
-    unsigned int hazardTex = LoadPPMTexture("assets/textures/hazard.ppm");
+    unsigned int metalTex = LoadTexture2D("assets/textures/metal.png");
+    unsigned int containerTex = LoadTexture2D("assets/textures/container.jpg");
+    if (metalTex == 0) metalTex = checkerTex;
+    if (containerTex == 0) containerTex = stripeTex;
     std::vector<TexturedProp> texturedProps;
     {
         TexturedProp crate;
-        crate.Texture = checkerTex;
+        crate.Texture = containerTex;
         crate.Object = std::make_unique<GameObject>(GameObject::CUBE);
-        crate.Object->Position = glm::vec3(-7.5f, 0.6f, -14.0f);
+        crate.Object->Position = glm::vec3(-6.5f, 0.4f, -12.0f);
         crate.Object->Scale = glm::vec3(1.8f, 1.2f, 1.8f);
         crate.Object->Color = glm::vec3(1.0f);
         texturedProps.push_back(std::move(crate));
 
         TexturedProp sign;
-        sign.Texture = stripeTex;
+        sign.Texture = metalTex;
         sign.Object = std::make_unique<GameObject>(GameObject::CUBE);
-        sign.Object->Position = glm::vec3(7.0f, 1.8f, -20.0f);
-        sign.Object->Scale = glm::vec3(3.8f, 2.2f, 0.2f);
-        sign.Object->Rotation.y = -10.0f;
+        sign.Object->Position = glm::vec3(7.5f, 0.9f, -15.0f);
+        sign.Object->Scale = glm::vec3(3.6f, 1.4f, 0.2f);
+        sign.Object->Rotation.y = -12.0f;
         sign.Object->Color = glm::vec3(1.0f);
-        sign.Object->EmissiveBoost = 0.2f;
+        sign.Object->EmissiveBoost = 0.1f;
+        {
+            GameObject* pole = new GameObject(GameObject::CUBE);
+            pole->Position = glm::vec3(-1.6f, -0.7f, 0.0f);
+            pole->Scale = glm::vec3(0.15f, 1.4f, 0.15f);
+            pole->Color = glm::vec3(0.2f, 0.2f, 0.2f);
+            sign.Object->AddChild(pole);
+        }
         texturedProps.push_back(std::move(sign));
 
         TexturedProp panel;
-        panel.Texture = (panelTex != 0) ? panelTex : checkerTex;
+        panel.Texture = metalTex;
         panel.Object = std::make_unique<GameObject>(GameObject::CUBE);
-        panel.Object->Position = glm::vec3(0.0f, -0.35f, -8.0f);
-        panel.Object->Scale = glm::vec3(5.5f, 0.2f, 3.5f);
+        panel.Object->Position = glm::vec3(0.0f, -0.41f, -6.0f);
+        panel.Object->Scale = glm::vec3(6.0f, 0.2f, 4.2f);
         panel.Object->Color = glm::vec3(1.0f);
         texturedProps.push_back(std::move(panel));
 
         TexturedProp billboard;
-        billboard.Texture = (hazardTex != 0) ? hazardTex : stripeTex;
+        billboard.Texture = containerTex;
         billboard.Object = std::make_unique<GameObject>(GameObject::CUBE);
-        billboard.Object->Position = glm::vec3(-4.0f, 2.2f, -24.0f);
-        billboard.Object->Scale = glm::vec3(4.2f, 2.4f, 0.2f);
-        billboard.Object->Rotation.y = 8.0f;
+        billboard.Object->Position = glm::vec3(-8.0f, 1.2f, -22.0f);
+        billboard.Object->Scale = glm::vec3(4.0f, 1.8f, 0.2f);
+        billboard.Object->Rotation.y = 15.0f;
         billboard.Object->Color = glm::vec3(1.0f);
-        billboard.Object->EmissiveBoost = 0.15f;
+        billboard.Object->EmissiveBoost = 0.05f;
+        {
+            GameObject* stand = new GameObject(GameObject::CUBE);
+            stand->Position = glm::vec3(0.0f, -1.2f, 0.0f);
+            stand->Scale = glm::vec3(0.25f, 1.2f, 0.25f);
+            stand->Color = glm::vec3(0.15f, 0.15f, 0.15f);
+            billboard.Object->AddChild(stand);
+        }
         texturedProps.push_back(std::move(billboard));
     }
 
@@ -1014,51 +1030,35 @@ unsigned int CreateStripeTexture() {
     return tex;
 }
 
-unsigned int LoadPPMTexture(const std::string& path) {
-    std::ifstream file(path, std::ios::binary);
-    if (!file) return 0;
-
-    std::string magic;
-    file >> magic;
-    if (magic != "P6") return 0;
-
-    auto skipComments = [&file]() {
-        char c;
-        file >> std::ws;
-        while (file.peek() == '#') {
-            std::string line;
-            std::getline(file, line);
-            file >> std::ws;
-        }
-    };
-
-    skipComments();
+unsigned int LoadTexture2D(const std::string& path) {
     int width = 0;
     int height = 0;
-    int maxVal = 0;
-    file >> width;
-    skipComments();
-    file >> height;
-    skipComments();
-    file >> maxVal;
-    file.get();
+    int channels = 0;
+    stbi_set_flip_vertically_on_load(true);
+    unsigned char* data = stbi_load(path.c_str(), &width, &height, &channels, 0);
+    if (!data) {
+        return 0;
+    }
 
-    if (width <= 0 || height <= 0 || maxVal <= 0) return 0;
-
-    std::vector<unsigned char> data(width * height * 3);
-    file.read(reinterpret_cast<char*>(data.data()), data.size());
-    if (!file) return 0;
+    GLenum format = GL_RGB;
+    GLenum internalFormat = GL_RGB8;
+    if (channels == 1) {
+        format = GL_RED;
+        internalFormat = GL_R8;
+    } else if (channels == 4) {
+        format = GL_RGBA;
+        internalFormat = GL_RGBA8;
+    }
 
     unsigned int tex = 0;
     glGenTextures(1, &tex);
     glBindTexture(GL_TEXTURE_2D, tex);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, data.data());
+    glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, width, height, 0, format, GL_UNSIGNED_BYTE, data);
     glGenerateMipmap(GL_TEXTURE_2D);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    stbi_image_free(data);
     return tex;
 }

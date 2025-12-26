@@ -170,132 +170,169 @@ int main()
 
     unsigned int checkerTex = CreateCheckerTexture();
     unsigned int stripeTex = CreateStripeTexture();
-    unsigned int panelTex = LoadTexture2D("assets/textures/neon_panel.png");
-    if (panelTex == 0) panelTex = LoadTexture2D("assets/textures/panel.ppm");
-    unsigned int hazardTex = LoadTexture2D("assets/textures/neon_hazard.png");
-    if (hazardTex == 0) hazardTex = LoadTexture2D("assets/textures/hazard.ppm");
-    unsigned int adTex = LoadTexture2D("assets/textures/neon_ad.png");
-    unsigned int metalTex = LoadTexture2D("assets/textures/neon_metal.png");
-    unsigned int gridTex = LoadTexture2D("assets/textures/neon_grid.png");
-    if (panelTex == 0) panelTex = checkerTex;
-    if (hazardTex == 0) hazardTex = stripeTex;
-    if (adTex == 0) adTex = panelTex;
-    if (metalTex == 0) metalTex = panelTex;
-    if (gridTex == 0) gridTex = hazardTex;
+    unsigned int circuitTex = LoadTexture2D("assets/textures/neon_circuit.png");
+    unsigned int warningTex = LoadTexture2D("assets/textures/neon_warning.png");
+    unsigned int holoTex = LoadTexture2D("assets/textures/neon_holo.png");
+    unsigned int platingTex = LoadTexture2D("assets/textures/neon_plating.png");
+    if (circuitTex == 0) circuitTex = checkerTex;
+    if (warningTex == 0) warningTex = stripeTex;
+    if (holoTex == 0) holoTex = circuitTex;
+    if (platingTex == 0) platingTex = circuitTex;
 
     std::vector<std::unique_ptr<GameObject>> sceneProps;
     {
-        // Core Prop 1: Neon charging station (multi-texture + simple shapes)
-        auto station = std::make_unique<GameObject>(GameObject::CUBE);
-        station->Position = glm::vec3(-6.8f, 0.35f, -12.5f);
-        station->Scale = glm::vec3(1.6f, 0.7f, 1.1f);
-        station->Color = glm::vec3(1.0f);
-        station->EmissiveBoost = 0.05f;
-        station->UseTexture = true;
-        station->Texture = panelTex;
+        // Core Prop 1: Power core (base + column + glow ring)
+        auto powerCore = std::make_unique<GameObject>(GameObject::CUBE);
+        powerCore->Position = glm::vec3(-6.4f, 0.12f, -12.0f);
+        powerCore->Scale = glm::vec3(2.4f, 0.25f, 2.4f);
+        powerCore->Color = glm::vec3(1.0f);
+        powerCore->EmissiveBoost = 0.08f;
+        powerCore->UseTexture = true;
+        powerCore->Texture = warningTex;
         {
-            GameObject* pillar = new GameObject(GameObject::CYLINDER);
-            pillar->Position = glm::vec3(0.55f, 1.0f, 0.0f);
-            pillar->Scale = glm::vec3(0.22f, 1.45f, 0.22f);
-            pillar->Color = glm::vec3(1.0f);
-            pillar->UseTexture = true;
-            pillar->Texture = metalTex;
-            station->AddChild(pillar);
+            GameObject* baseTrim = new GameObject(GameObject::CUBE);
+            baseTrim->Position = glm::vec3(0.0f, 0.18f, 0.0f);
+            baseTrim->Scale = glm::vec3(1.05f, 0.2f, 1.05f);
+            baseTrim->Color = glm::vec3(1.0f);
+            baseTrim->UseTexture = true;
+            baseTrim->Texture = circuitTex;
+            powerCore->AddChild(baseTrim);
+
+            GameObject* column = new GameObject(GameObject::CYLINDER);
+            column->Position = glm::vec3(0.0f, 1.25f, 0.0f);
+            column->Scale = glm::vec3(0.35f, 1.6f, 0.35f);
+            column->Color = glm::vec3(1.0f);
+            column->UseTexture = true;
+            column->Texture = platingTex;
+            powerCore->AddChild(column);
+
+            GameObject* ring = new GameObject(GameObject::CYLINDER);
+            ring->Position = glm::vec3(0.0f, 0.8f, 0.0f);
+            ring->Scale = glm::vec3(0.75f, 0.18f, 0.75f);
+            ring->Color = glm::vec3(1.0f);
+            ring->EmissiveBoost = 0.35f;
+            ring->UseTexture = true;
+            ring->Texture = holoTex;
+            powerCore->AddChild(ring);
+
+            GameObject* core = new GameObject(GameObject::CUBE);
+            core->Position = glm::vec3(0.0f, 1.9f, 0.0f);
+            core->Scale = glm::vec3(0.42f, 0.42f, 0.42f);
+            core->Color = glm::vec3(1.0f);
+            core->EmissiveBoost = 0.45f;
+            core->UseTexture = true;
+            core->Texture = holoTex;
+            powerCore->AddChild(core);
+        }
+        sceneProps.push_back(std::move(powerCore));
+
+        // Core Prop 2: Command console (angled screen + side panels)
+        auto console = std::make_unique<GameObject>(GameObject::CUBE);
+        console->Position = glm::vec3(5.8f, 0.35f, -10.5f);
+        console->Scale = glm::vec3(2.2f, 0.6f, 1.3f);
+        console->Color = glm::vec3(1.0f);
+        console->EmissiveBoost = 0.02f;
+        console->UseTexture = true;
+        console->Texture = platingTex;
+        {
+            GameObject* controlDeck = new GameObject(GameObject::CUBE);
+            controlDeck->Position = glm::vec3(0.0f, 0.35f, 0.2f);
+            controlDeck->Scale = glm::vec3(1.7f, 0.25f, 0.55f);
+            controlDeck->Color = glm::vec3(1.0f);
+            controlDeck->EmissiveBoost = 0.06f;
+            controlDeck->UseTexture = true;
+            controlDeck->Texture = circuitTex;
+            console->AddChild(controlDeck);
 
             GameObject* screen = new GameObject(GameObject::CUBE);
-            screen->Position = glm::vec3(0.72f, 1.55f, 0.0f);
-            screen->Scale = glm::vec3(0.16f, 0.6f, 0.85f);
+            screen->Position = glm::vec3(0.0f, 0.9f, -0.35f);
+            screen->Rotation.x = -25.0f;
+            screen->Scale = glm::vec3(1.55f, 0.85f, 0.08f);
             screen->Color = glm::vec3(1.0f);
-            screen->EmissiveBoost = 0.25f;
+            screen->EmissiveBoost = 0.38f;
             screen->UseTexture = true;
-            screen->Texture = adTex;
-            pillar->AddChild(screen);
+            screen->Texture = holoTex;
+            console->AddChild(screen);
 
-            GameObject* cable = new GameObject(GameObject::CYLINDER);
-            cable->Position = glm::vec3(-0.45f, 0.55f, 0.5f);
-            cable->Rotation.z = 90.0f;
-            cable->Scale = glm::vec3(0.08f, 1.0f, 0.08f);
-            cable->Color = glm::vec3(1.0f);
-            cable->UseTexture = true;
-            cable->Texture = gridTex;
-            station->AddChild(cable);
+            GameObject* sidePanelL = new GameObject(GameObject::CUBE);
+            sidePanelL->Position = glm::vec3(-1.0f, 0.45f, 0.0f);
+            sidePanelL->Scale = glm::vec3(0.3f, 0.5f, 0.9f);
+            sidePanelL->Color = glm::vec3(1.0f);
+            sidePanelL->UseTexture = true;
+            sidePanelL->Texture = warningTex;
+            console->AddChild(sidePanelL);
+
+            GameObject* sidePanelR = new GameObject(GameObject::CUBE);
+            sidePanelR->Position = glm::vec3(1.0f, 0.45f, 0.0f);
+            sidePanelR->Scale = glm::vec3(0.3f, 0.5f, 0.9f);
+            sidePanelR->Color = glm::vec3(1.0f);
+            sidePanelR->UseTexture = true;
+            sidePanelR->Texture = warningTex;
+            console->AddChild(sidePanelR);
+
+            GameObject* antenna = new GameObject(GameObject::CYLINDER);
+            antenna->Position = glm::vec3(0.9f, 0.95f, 0.45f);
+            antenna->Scale = glm::vec3(0.08f, 0.75f, 0.08f);
+            antenna->Color = glm::vec3(1.0f);
+            antenna->UseTexture = true;
+            antenna->Texture = platingTex;
+            console->AddChild(antenna);
+
+            GameObject* antennaTip = new GameObject(GameObject::CUBE);
+            antennaTip->Position = glm::vec3(0.0f, 0.9f, 0.0f);
+            antennaTip->Scale = glm::vec3(0.18f, 0.18f, 0.18f);
+            antennaTip->Color = glm::vec3(1.0f);
+            antennaTip->EmissiveBoost = 0.3f;
+            antennaTip->UseTexture = true;
+            antennaTip->Texture = holoTex;
+            antenna->AddChild(antennaTip);
         }
-        sceneProps.push_back(std::move(station));
+        sceneProps.push_back(std::move(console));
 
-        // Core Prop 2: Billboard (multi-texture frame + poles)
-        auto billboard = std::make_unique<GameObject>(GameObject::CUBE);
-        billboard->Position = glm::vec3(8.2f, 1.6f, -18.0f);
-        billboard->Scale = glm::vec3(4.8f, 2.1f, 0.16f);
-        billboard->Rotation.y = -18.0f;
-        billboard->Color = glm::vec3(1.0f);
-        billboard->EmissiveBoost = 0.2f;
-        billboard->UseTexture = true;
-        billboard->Texture = adTex;
+        // Core Prop 3: Beacon gate (two pylons + bridge)
+        auto gate = std::make_unique<GameObject>(GameObject::CUBE);
+        gate->Position = glm::vec3(0.0f, 0.12f, -18.5f);
+        gate->Scale = glm::vec3(5.0f, 0.28f, 2.8f);
+        gate->Color = glm::vec3(1.0f);
+        gate->EmissiveBoost = 0.06f;
+        gate->UseTexture = true;
+        gate->Texture = warningTex;
         {
-            GameObject* frame = new GameObject(GameObject::CUBE);
-            frame->Position = glm::vec3(0.0f, 0.0f, 0.0f);
-            frame->Scale = glm::vec3(1.02f, 1.05f, 1.6f);
-            frame->Color = glm::vec3(1.0f);
-            frame->EmissiveBoost = 0.05f;
-            frame->UseTexture = true;
-            frame->Texture = metalTex;
-            billboard->AddChild(frame);
+            GameObject* pylonL = new GameObject(GameObject::CYLINDER);
+            pylonL->Position = glm::vec3(-1.8f, 1.55f, -0.4f);
+            pylonL->Scale = glm::vec3(0.22f, 2.1f, 0.22f);
+            pylonL->Color = glm::vec3(1.0f);
+            pylonL->UseTexture = true;
+            pylonL->Texture = platingTex;
+            gate->AddChild(pylonL);
 
-            GameObject* poleL = new GameObject(GameObject::CYLINDER);
-            poleL->Position = glm::vec3(-1.9f, -1.5f, 0.0f);
-            poleL->Scale = glm::vec3(0.18f, 2.0f, 0.18f);
-            poleL->Color = glm::vec3(1.0f);
-            poleL->UseTexture = true;
-            poleL->Texture = metalTex;
-            billboard->AddChild(poleL);
+            GameObject* pylonR = new GameObject(GameObject::CYLINDER);
+            pylonR->Position = glm::vec3(1.8f, 1.55f, 0.4f);
+            pylonR->Scale = glm::vec3(0.22f, 2.1f, 0.22f);
+            pylonR->Color = glm::vec3(1.0f);
+            pylonR->UseTexture = true;
+            pylonR->Texture = platingTex;
+            gate->AddChild(pylonR);
 
-            GameObject* poleR = new GameObject(GameObject::CYLINDER);
-            poleR->Position = glm::vec3(1.9f, -1.5f, 0.0f);
-            poleR->Scale = glm::vec3(0.18f, 2.0f, 0.18f);
-            poleR->Color = glm::vec3(1.0f);
-            poleR->UseTexture = true;
-            poleR->Texture = metalTex;
-            billboard->AddChild(poleR);
+            GameObject* bridge = new GameObject(GameObject::CUBE);
+            bridge->Position = glm::vec3(0.0f, 2.3f, 0.0f);
+            bridge->Scale = glm::vec3(2.6f, 0.2f, 0.7f);
+            bridge->Color = glm::vec3(1.0f);
+            bridge->EmissiveBoost = 0.25f;
+            bridge->UseTexture = true;
+            bridge->Texture = circuitTex;
+            gate->AddChild(bridge);
 
-            GameObject* lightBar = new GameObject(GameObject::CUBE);
-            lightBar->Position = glm::vec3(0.0f, 1.15f, 0.0f);
-            lightBar->Scale = glm::vec3(1.0f, 0.09f, 1.8f);
-            lightBar->Color = glm::vec3(1.0f);
-            lightBar->EmissiveBoost = 0.35f;
-            lightBar->UseTexture = true;
-            lightBar->Texture = gridTex;
-            billboard->AddChild(lightBar);
-        }
-        sceneProps.push_back(std::move(billboard));
-
-        // Core Prop 3: Hazard platform / objective pad
-        auto hazardPad = std::make_unique<GameObject>(GameObject::CUBE);
-        hazardPad->Position = glm::vec3(0.0f, -0.41f, -7.0f);
-        hazardPad->Scale = glm::vec3(7.2f, 0.22f, 4.2f);
-        hazardPad->Color = glm::vec3(1.0f);
-        hazardPad->EmissiveBoost = 0.08f;
-        hazardPad->UseTexture = true;
-        hazardPad->Texture = hazardTex;
-        {
-            GameObject* border = new GameObject(GameObject::CUBE);
-            border->Position = glm::vec3(0.0f, 0.12f, 0.0f);
-            border->Scale = glm::vec3(1.02f, 0.25f, 1.02f);
-            border->Color = glm::vec3(1.0f);
-            border->EmissiveBoost = 0.12f;
-            border->UseTexture = true;
-            border->Texture = panelTex;
-            hazardPad->AddChild(border);
-
-            GameObject* beacon = new GameObject(GameObject::CYLINDER);
-            beacon->Position = glm::vec3(-2.8f, 0.6f, 1.4f);
-            beacon->Scale = glm::vec3(0.16f, 0.8f, 0.16f);
+            GameObject* beacon = new GameObject(GameObject::CUBE);
+            beacon->Position = glm::vec3(0.0f, 2.55f, 0.0f);
+            beacon->Scale = glm::vec3(0.35f, 0.35f, 0.35f);
             beacon->Color = glm::vec3(1.0f);
-            beacon->EmissiveBoost = 0.25f;
+            beacon->EmissiveBoost = 0.45f;
             beacon->UseTexture = true;
-            beacon->Texture = gridTex;
-            hazardPad->AddChild(beacon);
+            beacon->Texture = holoTex;
+            gate->AddChild(beacon);
         }
-        sceneProps.push_back(std::move(hazardPad));
+        sceneProps.push_back(std::move(gate));
     }
 
     while (!glfwWindowShouldClose(window))

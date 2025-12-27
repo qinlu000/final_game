@@ -95,8 +95,12 @@ void main()
         emission = 0.15 + gridMask * (1.2 + 0.6 * flow);
         baseCol = mix(baseCol, gridColor, gridMask * 0.7);
     } else {
-        // Tank / Objects: small emission to be visible in dark
-        emission = 0.1;
+        // Tank / Objects: lift dark colors a bit to avoid crushing to black
+        float baseMax = max(max(baseCol.r, baseCol.g), baseCol.b);
+        if (baseMax < 0.12) {
+            baseCol *= (0.12 / max(baseMax, 0.001));
+        }
+        emission = 0.18;
     }
 
     if (useTexture) {

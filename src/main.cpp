@@ -195,6 +195,8 @@ int main()
         stage->Scale = glm::vec3(36.0f, 0.18f, 14.0f);
         stage->Color = glm::vec3(1.0f);
         stage->EmissiveBoost = 0.06f;
+        stage->SpecularStrength = 0.08f;
+        stage->Shininess = 12.0f;
         stage->UseTexture = true;
         stage->Texture = stageTex;
         {
@@ -203,6 +205,8 @@ int main()
             trim->Scale = glm::vec3(1.02f, 0.25f, 1.02f);
             trim->Color = glm::vec3(1.0f);
             trim->EmissiveBoost = 0.18f;
+            trim->SpecularStrength = 0.05f;
+            trim->Shininess = 10.0f;
             trim->UseTexture = true;
             trim->Texture = holoTex;
             stage->AddChild(trim);
@@ -215,6 +219,8 @@ int main()
         powerCore->Scale = glm::vec3(2.4f, 0.25f, 2.4f);
         powerCore->Color = glm::vec3(1.0f);
         powerCore->EmissiveBoost = 0.08f;
+        powerCore->SpecularStrength = 0.2f;
+        powerCore->Shininess = 20.0f;
         powerCore->UseTexture = true;
         powerCore->Texture = warningTex;
         {
@@ -222,6 +228,8 @@ int main()
             baseTrim->Position = glm::vec3(0.0f, 0.18f, 0.0f);
             baseTrim->Scale = glm::vec3(1.05f, 0.2f, 1.05f);
             baseTrim->Color = glm::vec3(1.0f);
+            baseTrim->SpecularStrength = 0.25f;
+            baseTrim->Shininess = 28.0f;
             baseTrim->UseTexture = true;
             baseTrim->Texture = circuitTex;
             powerCore->AddChild(baseTrim);
@@ -230,6 +238,8 @@ int main()
             column->Position = glm::vec3(0.0f, 1.25f, 0.0f);
             column->Scale = glm::vec3(0.35f, 1.6f, 0.35f);
             column->Color = glm::vec3(1.0f);
+            column->SpecularStrength = 0.6f;
+            column->Shininess = 96.0f;
             column->UseTexture = true;
             column->Texture = platingTex;
             powerCore->AddChild(column);
@@ -239,6 +249,8 @@ int main()
             ring->Scale = glm::vec3(0.75f, 0.18f, 0.75f);
             ring->Color = glm::vec3(1.0f);
             ring->EmissiveBoost = 0.35f;
+            ring->SpecularStrength = 0.1f;
+            ring->Shininess = 16.0f;
             ring->UseTexture = true;
             ring->Texture = holoTex;
             powerCore->AddChild(ring);
@@ -248,6 +260,8 @@ int main()
             core->Scale = glm::vec3(0.42f, 0.42f, 0.42f);
             core->Color = glm::vec3(1.0f);
             core->EmissiveBoost = 0.45f;
+            core->SpecularStrength = 0.08f;
+            core->Shininess = 14.0f;
             core->UseTexture = true;
             core->Texture = holoTex;
             powerCore->AddChild(core);
@@ -261,6 +275,8 @@ int main()
         console->Scale = glm::vec3(2.2f, 0.6f, 1.3f);
         console->Color = glm::vec3(1.0f);
         console->EmissiveBoost = 0.02f;
+        console->SpecularStrength = 0.4f;
+        console->Shininess = 48.0f;
         console->UseTexture = true;
         console->Texture = platingTex;
         {
@@ -269,6 +285,8 @@ int main()
             controlDeck->Scale = glm::vec3(1.7f, 0.25f, 0.55f);
             controlDeck->Color = glm::vec3(1.0f);
             controlDeck->EmissiveBoost = 0.06f;
+            controlDeck->SpecularStrength = 0.25f;
+            controlDeck->Shininess = 24.0f;
             controlDeck->UseTexture = true;
             controlDeck->Texture = circuitTex;
             console->AddChild(controlDeck);
@@ -279,6 +297,8 @@ int main()
             screen->Scale = glm::vec3(1.55f, 0.85f, 0.08f);
             screen->Color = glm::vec3(1.0f);
             screen->EmissiveBoost = 0.38f;
+            screen->SpecularStrength = 0.12f;
+            screen->Shininess = 14.0f;
             screen->UseTexture = true;
             screen->Texture = holoTex;
             console->AddChild(screen);
@@ -287,6 +307,8 @@ int main()
             sidePanelL->Position = glm::vec3(-1.0f, 0.45f, 0.0f);
             sidePanelL->Scale = glm::vec3(0.3f, 0.5f, 0.9f);
             sidePanelL->Color = glm::vec3(1.0f);
+            sidePanelL->SpecularStrength = 0.2f;
+            sidePanelL->Shininess = 20.0f;
             sidePanelL->UseTexture = true;
             sidePanelL->Texture = warningTex;
             console->AddChild(sidePanelL);
@@ -295,6 +317,8 @@ int main()
             sidePanelR->Position = glm::vec3(1.0f, 0.45f, 0.0f);
             sidePanelR->Scale = glm::vec3(0.3f, 0.5f, 0.9f);
             sidePanelR->Color = glm::vec3(1.0f);
+            sidePanelR->SpecularStrength = 0.2f;
+            sidePanelR->Shininess = 20.0f;
             sidePanelR->UseTexture = true;
             sidePanelR->Texture = warningTex;
             console->AddChild(sidePanelR);
@@ -303,6 +327,8 @@ int main()
             antenna->Position = glm::vec3(0.9f, 0.95f, 0.45f);
             antenna->Scale = glm::vec3(0.08f, 0.75f, 0.08f);
             antenna->Color = glm::vec3(1.0f);
+            antenna->SpecularStrength = 0.6f;
+            antenna->Shininess = 96.0f;
             antenna->UseTexture = true;
             antenna->Texture = platingTex;
             console->AddChild(antenna);
@@ -312,6 +338,8 @@ int main()
             antennaTip->Scale = glm::vec3(0.18f, 0.18f, 0.18f);
             antennaTip->Color = glm::vec3(1.0f);
             antennaTip->EmissiveBoost = 0.3f;
+            antennaTip->SpecularStrength = 0.08f;
+            antennaTip->Shininess = 14.0f;
             antennaTip->UseTexture = true;
             antennaTip->Texture = holoTex;
             antenna->AddChild(antennaTip);
@@ -325,6 +353,8 @@ int main()
         gate->Scale = glm::vec3(5.0f, 0.28f, 2.8f);
         gate->Color = glm::vec3(1.0f);
         gate->EmissiveBoost = 0.06f;
+        gate->SpecularStrength = 0.25f;
+        gate->Shininess = 20.0f;
         gate->UseTexture = true;
         gate->Texture = warningTex;
         {
@@ -332,6 +362,8 @@ int main()
             pylonL->Position = glm::vec3(-1.8f, 1.55f, -0.4f);
             pylonL->Scale = glm::vec3(0.22f, 2.1f, 0.22f);
             pylonL->Color = glm::vec3(1.0f);
+            pylonL->SpecularStrength = 0.5f;
+            pylonL->Shininess = 80.0f;
             pylonL->UseTexture = true;
             pylonL->Texture = platingTex;
             gate->AddChild(pylonL);
@@ -340,6 +372,8 @@ int main()
             pylonR->Position = glm::vec3(1.8f, 1.55f, 0.4f);
             pylonR->Scale = glm::vec3(0.22f, 2.1f, 0.22f);
             pylonR->Color = glm::vec3(1.0f);
+            pylonR->SpecularStrength = 0.5f;
+            pylonR->Shininess = 80.0f;
             pylonR->UseTexture = true;
             pylonR->Texture = platingTex;
             gate->AddChild(pylonR);
@@ -349,6 +383,8 @@ int main()
             bridge->Scale = glm::vec3(2.6f, 0.2f, 0.7f);
             bridge->Color = glm::vec3(1.0f);
             bridge->EmissiveBoost = 0.25f;
+            bridge->SpecularStrength = 0.3f;
+            bridge->Shininess = 32.0f;
             bridge->UseTexture = true;
             bridge->Texture = circuitTex;
             gate->AddChild(bridge);
@@ -358,6 +394,8 @@ int main()
             beacon->Scale = glm::vec3(0.35f, 0.35f, 0.35f);
             beacon->Color = glm::vec3(1.0f);
             beacon->EmissiveBoost = 0.45f;
+            beacon->SpecularStrength = 0.08f;
+            beacon->Shininess = 14.0f;
             beacon->UseTexture = true;
             beacon->Texture = holoTex;
             gate->AddChild(beacon);
@@ -629,6 +667,8 @@ int main()
         }
 
         lightingShader.setBool("useTexture", false);
+        lightingShader.setFloat("materialSpecular", 0.05f);
+        lightingShader.setFloat("materialShininess", 8.0f);
         lightingShader.setBool("isFloor", true);
         lightingShader.setFloat("emissiveBoost", 0.0f);
         glm::mat4 model = glm::mat4(1.0f);
@@ -1169,7 +1209,7 @@ unsigned int CreateCheckerTexture() {
     unsigned int tex = 0;
     glGenTextures(1, &tex);
     glBindTexture(GL_TEXTURE_2D, tex);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, size, size, 0, GL_RGB, GL_UNSIGNED_BYTE, data.data());
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8, size, size, 0, GL_RGB, GL_UNSIGNED_BYTE, data.data());
     glGenerateMipmap(GL_TEXTURE_2D);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
@@ -1199,7 +1239,7 @@ unsigned int CreateStripeTexture() {
     unsigned int tex = 0;
     glGenTextures(1, &tex);
     glBindTexture(GL_TEXTURE_2D, tex);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, size, size, 0, GL_RGB, GL_UNSIGNED_BYTE, data.data());
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8, size, size, 0, GL_RGB, GL_UNSIGNED_BYTE, data.data());
     glGenerateMipmap(GL_TEXTURE_2D);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
@@ -1219,13 +1259,16 @@ unsigned int LoadTexture2D(const std::string& path) {
     }
 
     GLenum format = GL_RGB;
-    GLenum internalFormat = GL_RGB8;
+    GLenum internalFormat = GL_SRGB8;
     if (channels == 1) {
         format = GL_RED;
         internalFormat = GL_R8;
+    } else if (channels == 2) {
+        format = GL_RG;
+        internalFormat = GL_RG8;
     } else if (channels == 4) {
         format = GL_RGBA;
-        internalFormat = GL_RGBA8;
+        internalFormat = GL_SRGB8_ALPHA8;
     }
 
     unsigned int tex = 0;

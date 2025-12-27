@@ -15,6 +15,8 @@ public:
     glm::vec3 Scale;
     glm::vec3 Color;    // Neon color
     float EmissiveBoost;
+    float SpecularStrength;
+    float Shininess;
 
     // Optional texture (shared sampler2D diffuseMap at texture unit 0)
     bool UseTexture = false;
@@ -34,6 +36,8 @@ public:
           Scale(1.0f),
           Color(1.0f),
           EmissiveBoost(0.0f),
+          SpecularStrength(0.3f),
+          Shininess(32.0f),
           Parent(nullptr),
           Shape(shape) {}
 
@@ -80,6 +84,8 @@ public:
             shader.setMat4("model", globalModel);
             shader.setVec3("objectColor", Color);
             shader.setFloat("emissiveBoost", EmissiveBoost);
+            shader.setFloat("materialSpecular", SpecularStrength);
+            shader.setFloat("materialShininess", Shininess);
             shader.setBool("useTexture", UseTexture && Texture != 0);
             if (UseTexture && Texture != 0) {
                 glActiveTexture(GL_TEXTURE0);

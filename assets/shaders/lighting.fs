@@ -54,12 +54,14 @@ uniform mat4 dirLightSpaceMatrix;
 uniform mat4 spotLightSpaceMatrix;
 uniform sampler2D diffuseMap;
 uniform bool useTexture;
+uniform float materialSpecular;
+uniform float materialShininess;
 
 // Function Prototypes
 float SampleShadow(sampler2D shadowMap, vec4 fragPosLightSpace, float bias);
-vec3 CalcDirLight(DirLight light, vec3 normal, vec3 viewDir, float shadow);
-vec3 CalcPointLight(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir);
-vec3 CalcSpotLight(SpotLight light, vec3 normal, vec3 fragPos, vec3 viewDir, float shadow);
+void CalcDirLight(DirLight light, vec3 normal, vec3 viewDir, float shadow, float shininess, out vec3 diffuseOut, out vec3 specOut);
+void CalcPointLight(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir, float shininess, out vec3 diffuseOut, out vec3 specOut);
+void CalcSpotLight(SpotLight light, vec3 normal, vec3 fragPos, vec3 viewDir, float shadow, float shininess, out vec3 diffuseOut, out vec3 specOut);
 
 void main()
 {
@@ -93,24 +95,40 @@ void main()
         baseCol *= texColor;
     }
 
+    vec3 diffAccum = vec3(0.0);
+    vec3 specAccum = vec3(0.0);
+
     // Phase 1: Directional Light + Shadow
     vec3 dirLightDir = normalize(-dirLight.direction);
     float dirBias = max(0.0025 * (1.0 - dot(norm, dirLightDir)), 0.0005);
     float dirShadow = SampleShadow(dirShadowMap, dirLightSpaceMatrix * vec4(FragPos, 1.0), dirBias);
-    vec3 result = CalcDirLight(dirLight, norm, viewDir, dirShadow);
+    vec3 dirDiff = vec3(0.0);
+    vec3 dirSpec = vec3(0.0);
+    CalcDirLight(dirLight, norm, viewDir, dirShadow, materialShininess, dirDiff, dirSpec);
+    diffAccum += dirDiff;
+    specAccum += dirSpec;
     
     // Phase 2: Point Lights (Projectiles)
-    for(int i = 0; i < activePointLights; i++)
-        result += CalcPointLight(pointLights[i], norm, FragPos, viewDir);    
+    for(int i = 0; i < activePointLights; i++) {
+        vec3 plDiff = vec3(0.0);
+        vec3 plSpec = vec3(0.0);
+        CalcPointLight(pointLights[i], norm, FragPos, viewDir, materialShininess, plDiff, plSpec);
+        diffAccum += plDiff;
+        specAccum += plSpec;
+    }
         
     // Phase 3: Spot Light (Flashlight) + Shadow
     vec3 spotLightDir = normalize(spotLight.position - FragPos);
     float spotBias = max(0.003 * (1.0 - dot(norm, spotLightDir)), 0.001);
     float spotShadow = SampleShadow(spotShadowMap, spotLightSpaceMatrix * vec4(FragPos, 1.0), spotBias);
-    result += CalcSpotLight(spotLight, norm, FragPos, viewDir, spotShadow);    
+    vec3 spotDiff = vec3(0.0);
+    vec3 spotSpec = vec3(0.0);
+    CalcSpotLight(spotLight, norm, FragPos, viewDir, spotShadow, materialShininess, spotDiff, spotSpec);
+    diffAccum += spotDiff;
+    specAccum += spotSpec;
     
-    // Apply Base Material Color
-    result *= baseCol;
+    // Apply base color to diffuse only; keep specular untinted
+    vec3 result = diffAccum * baseCol + specAccum * materialSpecular;
     
     // Fresnel edge highlight for neon feel
     float fresnel = pow(1.0 - max(dot(norm, viewDir), 0.0), 3.0);
@@ -149,29 +167,30 @@ float SampleShadow(sampler2D shadowMap, vec4 fragPosLightSpace, float bias)
     return shadow;
 }
 
-vec3 CalcDirLight(DirLight light, vec3 normal, vec3 viewDir, float shadow)
+void CalcDirLight(DirLight light, vec3 normal, vec3 viewDir, float shadow, float shininess, out vec3 diffuseOut, out vec3 specOut)
 {
     vec3 lightDir = normalize(-light.direction);
     // diffuse shading
     float diff = max(dot(normal, lightDir), 0.0);
     // specular shading
     vec3 reflectDir = reflect(-lightDir, normal);
-    float spec = pow(max(dot(viewDir, reflectDir), 0.0), 32.0); // Material shininess = 32
+    float spec = pow(max(dot(viewDir, reflectDir), 0.0), shininess);
     // combine results
     vec3 ambient = light.ambient;
     vec3 diffuse = light.diffuse * diff;
     vec3 specular = light.specular * spec;
-    return (ambient + (1.0 - shadow) * (diffuse + specular));
+    diffuseOut = ambient + (1.0 - shadow) * diffuse;
+    specOut = (1.0 - shadow) * specular;
 }
 
-vec3 CalcPointLight(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir)
+void CalcPointLight(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir, float shininess, out vec3 diffuseOut, out vec3 specOut)
 {
     vec3 lightDir = normalize(light.position - fragPos);
     // diffuse shading
     float diff = max(dot(normal, lightDir), 0.0);
     // specular shading
     vec3 reflectDir = reflect(-lightDir, normal);
-    float spec = pow(max(dot(viewDir, reflectDir), 0.0), 32.0);
+    float spec = pow(max(dot(viewDir, reflectDir), 0.0), shininess);
     // attenuation
     float distance = length(light.position - fragPos);
     float attenuation = 1.0 / (light.constant + light.linear * distance + light.quadratic * (distance * distance));    
@@ -179,17 +198,18 @@ vec3 CalcPointLight(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir)
     vec3 ambient = light.ambient * attenuation;
     vec3 diffuse = light.diffuse * diff * attenuation;
     vec3 specular = light.specular * spec * attenuation;
-    return (ambient + diffuse + specular);
+    diffuseOut = ambient + diffuse;
+    specOut = specular;
 }
 
-vec3 CalcSpotLight(SpotLight light, vec3 normal, vec3 fragPos, vec3 viewDir, float shadow)
+void CalcSpotLight(SpotLight light, vec3 normal, vec3 fragPos, vec3 viewDir, float shadow, float shininess, out vec3 diffuseOut, out vec3 specOut)
 {
     vec3 lightDir = normalize(light.position - fragPos);
     // diffuse shading
     float diff = max(dot(normal, lightDir), 0.0);
     // specular shading
     vec3 reflectDir = reflect(-lightDir, normal);
-    float spec = pow(max(dot(viewDir, reflectDir), 0.0), 32.0);
+    float spec = pow(max(dot(viewDir, reflectDir), 0.0), shininess);
     // attenuation
     float distance = length(light.position - fragPos);
     float attenuation = 1.0 / (light.constant + light.linear * distance + light.quadratic * (distance * distance));    
@@ -201,5 +221,6 @@ vec3 CalcSpotLight(SpotLight light, vec3 normal, vec3 fragPos, vec3 viewDir, flo
     vec3 ambient = light.ambient * attenuation * intensity;
     vec3 diffuse = light.diffuse * diff * attenuation * intensity;
     vec3 specular = light.specular * spec * attenuation * intensity;
-    return (ambient + (1.0 - shadow) * (diffuse + specular));
+    diffuseOut = ambient + (1.0 - shadow) * diffuse;
+    specOut = (1.0 - shadow) * specular;
 }

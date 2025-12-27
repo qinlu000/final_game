@@ -128,6 +128,7 @@ int main()
 
     Shader lightingShader("assets/shaders/lighting.vs", "assets/shaders/lighting.fs");
     Shader depthShader("assets/shaders/shadow_depth.vs", "assets/shaders/shadow_depth.fs");
+    Shader skyShader("assets/shaders/screen.vs", "assets/shaders/sky.fs");
 
     World world;
     float hudTimer = 0.0f;
@@ -582,6 +583,16 @@ int main()
 
         glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+        glDisable(GL_DEPTH_TEST);
+        glDepthMask(GL_FALSE);
+        skyShader.use();
+        skyShader.setFloat("time", g_EffectTime);
+        glBindVertexArray(quadVAO);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        glBindVertexArray(0);
+        glDepthMask(GL_TRUE);
+        glEnable(GL_DEPTH_TEST);
 
         lightingShader.use();
         lightingShader.setFloat("time", g_EffectTime);

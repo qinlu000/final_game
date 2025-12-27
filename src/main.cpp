@@ -465,7 +465,7 @@ int main()
                 std::snprintf(
                     title,
                     sizeof(title),
-                    "OBSERVE MODE [%s] - Mouse look, WASD/Arrows move, Space/C or Q/E up/down, Shift fast, Ctrl slow, Alt fly, Wheel speed, R reset, M menu, Enter start, T time",
+                    "OBSERVE MODE [%s] - Mouse look (360), WASD/Arrows move, Space/C or Q/E up/down, Shift fast, Ctrl slow, Alt fly, Wheel speed, R reset, M menu, Enter start, T time",
                     timeLabel
                 );
             } else if (world.GetPlayer().Health > 0) {
@@ -795,7 +795,7 @@ void mouse_callback(GLFWwindow* window, double xposIn, double yposIn)
     lastY = ypos;
 
     if (state == OBSERVE) {
-        camera.ProcessMouseMovement(xoffset, yoffset);
+        camera.ProcessMouseMovement(xoffset, yoffset, false);
     }
 }
 

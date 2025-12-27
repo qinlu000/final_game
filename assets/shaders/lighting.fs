@@ -100,7 +100,7 @@ void main()
 
     // Phase 1: Directional Light + Shadow
     vec3 dirLightDir = normalize(-dirLight.direction);
-    float dirBias = max(0.0025 * (1.0 - dot(norm, dirLightDir)), 0.0005);
+    float dirBias = max(0.0018 * (1.0 - dot(norm, dirLightDir)), 0.00035);
     float dirShadow = SampleShadow(dirShadowMap, dirLightSpaceMatrix * vec4(FragPos, 1.0), dirBias);
     vec3 dirDiff = vec3(0.0);
     vec3 dirSpec = vec3(0.0);
@@ -119,7 +119,7 @@ void main()
         
     // Phase 3: Spot Light (Flashlight) + Shadow
     vec3 spotLightDir = normalize(spotLight.position - FragPos);
-    float spotBias = max(0.003 * (1.0 - dot(norm, spotLightDir)), 0.001);
+    float spotBias = max(0.0022 * (1.0 - dot(norm, spotLightDir)), 0.0006);
     float spotShadow = SampleShadow(spotShadowMap, spotLightSpaceMatrix * vec4(FragPos, 1.0), spotBias);
     vec3 spotDiff = vec3(0.0);
     vec3 spotSpec = vec3(0.0);

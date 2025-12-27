@@ -87,6 +87,12 @@ unsigned int uiVBO = 0;
 
 const int DIR_SHADOW_SIZE = 2048;
 const int SPOT_SHADOW_SIZE = 1024;
+const float DIR_SHADOW_EXTENT = 28.0f;
+const float DIR_SHADOW_NEAR = 1.0f;
+const float DIR_SHADOW_FAR = 70.0f;
+const float SPOT_SHADOW_NEAR = 0.6f;
+const float SPOT_SHADOW_FAR = 50.0f;
+const float SPOT_SHADOW_FOV = 32.0f;
 const float GAME_CAM_DISTANCE = 12.5f;
 const float GAME_CAM_HEIGHT = 7.0f;
 const float GAME_CAM_PITCH = -23.0f;
@@ -542,16 +548,18 @@ int main()
 
         glm::vec3 dirLightDir = glm::normalize(glm::vec3(-0.2f, -1.0f, -0.3f));
         glm::vec3 shadowCenter = tankPos;
-        glm::mat4 dirLightProjection = glm::ortho(-35.0f, 35.0f, -35.0f, 35.0f, 1.0f, 80.0f);
+        glm::mat4 dirLightProjection = glm::ortho(-DIR_SHADOW_EXTENT, DIR_SHADOW_EXTENT, -DIR_SHADOW_EXTENT, DIR_SHADOW_EXTENT, DIR_SHADOW_NEAR, DIR_SHADOW_FAR);
         glm::mat4 dirLightView = glm::lookAt(shadowCenter - dirLightDir * 40.0f, shadowCenter, glm::vec3(0.0f, 1.0f, 0.0f));
         glm::mat4 dirLightSpaceMatrix = dirLightProjection * dirLightView;
 
-        glm::mat4 spotLightProjection = glm::perspective(glm::radians(35.0f), 1.0f, 1.0f, 60.0f);
+        glm::mat4 spotLightProjection = glm::perspective(glm::radians(SPOT_SHADOW_FOV), 1.0f, SPOT_SHADOW_NEAR, SPOT_SHADOW_FAR);
         glm::mat4 spotLightView = glm::lookAt(spotPos, spotPos + spotDir, glm::vec3(0.0f, 1.0f, 0.0f));
         glm::mat4 spotLightSpaceMatrix = spotLightProjection * spotLightView;
 
         glEnable(GL_CULL_FACE);
         glCullFace(GL_FRONT);
+        glEnable(GL_POLYGON_OFFSET_FILL);
+        glPolygonOffset(2.5f, 6.0f);
 
         depthShader.use();
         depthShader.setMat4("lightSpaceMatrix", dirLightSpaceMatrix);
@@ -569,6 +577,7 @@ int main()
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(0, 0, SCR_WIDTH, SCR_HEIGHT);
         glCullFace(GL_BACK);
+        glDisable(GL_POLYGON_OFFSET_FILL);
         glDisable(GL_CULL_FACE);
 
         glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);

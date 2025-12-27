@@ -49,8 +49,6 @@ bool g_TimeTogglePrev = false;
 float g_ObserveSpeed = 14.0f;
 glm::vec3 g_ObserveVelocity(0.0f);
 bool g_ObserveResetPrev = false;
-bool g_ObserveLook = false;
-bool g_ObserveLookPrev = false;
 const float OBSERVE_SPEED_MIN = 2.0f;
 const float OBSERVE_SPEED_MAX = 80.0f;
 
@@ -443,8 +441,6 @@ int main()
             camera.SyncVectors();
             firstMouse = true;
             g_ObserveVelocity = glm::vec3(0.0f);
-            g_ObserveLook = false;
-            g_ObserveLookPrev = false;
             g_TimeMode = 0;
             g_TimeScale = 1.0f;
             state = OBSERVE;
@@ -469,7 +465,7 @@ int main()
                 std::snprintf(
                     title,
                     sizeof(title),
-                    "OBSERVE MODE [%s] - RMB look, WASD/Arrows move, Space/C or Q/E up/down, Shift fast, Ctrl slow, Alt fly, Wheel speed, R reset, M menu, Enter start, T time",
+                    "OBSERVE MODE [%s] - Mouse look, WASD/Arrows move, Space/C or Q/E up/down, Shift fast, Ctrl slow, Alt fly, Wheel speed, R reset, M menu, Enter start, T time",
                     timeLabel
                 );
             } else if (world.GetPlayer().Health > 0) {
@@ -699,8 +695,6 @@ void processInput(GLFWwindow* window)
         glfwSetWindowShouldClose(window, true);
 
     if (state == MENU) {
-        g_ObserveLook = false;
-        g_ObserveLookPrev = false;
         bool up = glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS;
         bool down = glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS;
         bool enter = glfwGetKey(window, GLFW_KEY_ENTER) == GLFW_PRESS;
@@ -736,21 +730,10 @@ void processInput(GLFWwindow* window)
         bool back = glfwGetKey(window, GLFW_KEY_M) == GLFW_PRESS;
         bool enter = glfwGetKey(window, GLFW_KEY_ENTER) == GLFW_PRESS;
         bool toggleTime = glfwGetKey(window, GLFW_KEY_T) == GLFW_PRESS;
-        bool rmb = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
-
-        if (rmb && !g_ObserveLookPrev) {
-            g_ObserveLook = true;
-            firstMouse = true;
-        } else if (!rmb && g_ObserveLookPrev) {
-            g_ObserveLook = false;
-        }
-        g_ObserveLookPrev = rmb;
 
         if (back && !g_MenuBackPrev) {
             state = MENU;
             firstMouse = true;
-            g_ObserveLook = false;
-            g_ObserveLookPrev = false;
         }
         if (enter && !g_MenuEnterPrev) {
             g_RestartRequested = true;
@@ -778,7 +761,7 @@ void processInput(GLFWwindow* window)
         g_TimeTogglePrev = false;
     }
 
-    if (state == GAME || g_ObserveLook) {
+    if (state == GAME || state == OBSERVE) {
         glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
     } else {
         glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
@@ -811,7 +794,7 @@ void mouse_callback(GLFWwindow* window, double xposIn, double yposIn)
     lastX = xpos;
     lastY = ypos;
 
-    if (state == OBSERVE && g_ObserveLook) {
+    if (state == OBSERVE) {
         camera.ProcessMouseMovement(xoffset, yoffset);
     }
 }

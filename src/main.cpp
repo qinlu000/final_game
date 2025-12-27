@@ -795,7 +795,11 @@ void mouse_callback(GLFWwindow* window, double xposIn, double yposIn)
     lastY = ypos;
 
     if (state == OBSERVE) {
-        camera.ProcessMouseMovement(xoffset, yoffset, false);
+        float yawOffset = xoffset * camera.MouseSensitivity;
+        float pitchOffset = yoffset * camera.MouseSensitivity;
+        camera.Yaw += yawOffset;
+        camera.Pitch += pitchOffset;
+        camera.SyncVectors();
     }
 }
 

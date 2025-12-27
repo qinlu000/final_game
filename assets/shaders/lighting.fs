@@ -74,17 +74,26 @@ void main()
     float emission = 0.0;
     
     if (isFloor) {
-        float gridSize = 1.0;
-        float lineWidth = 0.05;
-        vec2 grid = fract((FragPos.xz + vec2(time * 0.5, time * 0.2)) / gridSize);
-        float line = lineWidth / gridSize;
-        
-        if (grid.x < line || grid.x > 1.0 - line || grid.y < line || grid.y > 1.0 - line) {
-            baseCol = vec3(0.0, 0.8, 1.0); // Cyan Grid Lines
-            emission = 1.0 + 0.2 * sin(time * 2.0 + FragPos.x * 0.5 + FragPos.z * 0.5);
-        } else {
-            baseCol = vec3(0.05, 0.05, 0.1); // Dark Blue Floor
+        vec3 baseTex = vec3(0.07, 0.08, 0.12);
+        if (useTexture) {
+            baseTex = texture(diffuseMap, TexCoords * 2.0).rgb;
         }
+
+        float gridScale = 1.25;
+        float lineWidth = 0.035;
+        vec2 gridUV = (FragPos.xz + vec2(time * 0.6, time * 0.25)) / gridScale;
+        vec2 grid = abs(fract(gridUV) - 0.5);
+        vec2 aa = fwidth(grid);
+        float lineX = smoothstep(lineWidth + aa.x, lineWidth - aa.x, grid.x);
+        float lineY = smoothstep(lineWidth + aa.y, lineWidth - aa.y, grid.y);
+        float gridMask = clamp(lineX + lineY, 0.0, 1.0);
+
+        float flow = 0.5 + 0.5 * sin(time * 2.0 + (FragPos.x + FragPos.z) * 0.4);
+        vec3 gridColor = mix(vec3(0.0, 0.9, 1.0), vec3(0.8, 0.2, 1.0), flow);
+
+        baseCol = baseTex * 0.6;
+        emission = 0.15 + gridMask * (1.2 + 0.6 * flow);
+        baseCol = mix(baseCol, gridColor, gridMask * 0.7);
     } else {
         // Tank / Objects: small emission to be visible in dark
         emission = 0.1;

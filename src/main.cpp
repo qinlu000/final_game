@@ -675,11 +675,13 @@ int main()
             if (prop) prop->Draw(lightingShader);
         }
 
-        lightingShader.setBool("useTexture", false);
+        lightingShader.setBool("useTexture", true);
         lightingShader.setFloat("materialSpecular", 0.05f);
         lightingShader.setFloat("materialShininess", 8.0f);
         lightingShader.setBool("isFloor", true);
         lightingShader.setFloat("emissiveBoost", 0.0f);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, circuitTex);
         glm::mat4 model = glm::mat4(1.0f);
         model = glm::translate(model, glm::vec3(0.0f, -0.51f, 0.0f));
         lightingShader.setMat4("model", model);

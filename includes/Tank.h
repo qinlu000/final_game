@@ -1,11 +1,14 @@
 #ifndef TANK_H
 #define TANK_H
 
+#include "GameConstants.h"
 #include "GameObject.h"
 #include "Projectile.h"
 #include <GLFW/glfw3.h>
 #include <vector>
 #include <memory>
+#include <algorithm>
+#include <cmath>
 
 class Tank {
 public:
@@ -352,6 +355,10 @@ public:
                 lastShotTime = currentTime;
             }
         }
+
+        Root->Position.x = std::max(-GameConstants::ArenaHalfExtent, std::min(GameConstants::ArenaHalfExtent, Root->Position.x));
+        Root->Position.z = std::max(-GameConstants::ArenaHalfExtent, std::min(GameConstants::ArenaHalfExtent, Root->Position.z));
+        Root->Position.y = 0.0f;
     }
     
     void Shoot() {

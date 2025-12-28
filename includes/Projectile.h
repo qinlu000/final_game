@@ -1,7 +1,9 @@
 #ifndef PROJECTILE_H
 #define PROJECTILE_H
 
+#include "GameConstants.h"
 #include "GameObject.h"
+#include <cmath>
 
 class Projectile {
 public:
@@ -47,6 +49,11 @@ public:
         // Simple floor bouncing or collision check could go here
         if (Object->Position.y < 0.0f) {
             IsActive = false; // Hit floor
+        }
+
+        if (std::abs(Object->Position.x) > GameConstants::ProjectileKillExtent ||
+            std::abs(Object->Position.z) > GameConstants::ProjectileKillExtent) {
+            IsActive = false;
         }
     }
 

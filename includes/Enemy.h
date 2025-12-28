@@ -1,11 +1,14 @@
 #ifndef ENEMY_H
 #define ENEMY_H
 
+#include "GameConstants.h"
 #include "GameObject.h"
 #include "Projectile.h"
 #include <glm/glm.hpp>
 #include <memory>
 #include <vector>
+#include <algorithm>
+#include <cmath>
 
 class Enemy {
 public:
@@ -183,6 +186,10 @@ public:
             }
         }
 
+        Root->Position.x = std::max(-GameConstants::ArenaHalfExtent, std::min(GameConstants::ArenaHalfExtent, Root->Position.x));
+        Root->Position.z = std::max(-GameConstants::ArenaHalfExtent, std::min(GameConstants::ArenaHalfExtent, Root->Position.z));
+        Root->Position.y = 0.0f;
+
         lastShotTime += deltaTime;
         if (dist < ShootRange && lastShotTime > ShotCooldown) {
             Shoot(dir);
@@ -199,8 +206,9 @@ public:
 
     bool CheckCollision(glm::vec3 point) {
         if (!IsAlive) return false;
-        float dist = glm::distance(point, Root->Position);
-        return dist < 2.0f;
+        glm::vec3 d = point - Root->Position;
+        float dist2 = glm::dot(d, d);
+        return dist2 < (2.0f * 2.0f);
     }
 
     void TakeDamage(float amount) {

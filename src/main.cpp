@@ -785,7 +785,7 @@ int main()
         lightingShader.setVec3("dirLight.specular", 0.5f, 0.5f, 0.5f);
 
         int activeLights = 0;
-        int maxLights = 10;
+        constexpr int maxLights = 16; // must match NR_POINT_LIGHTS in assets/shaders/lighting.fs
 
         auto addPointLight = [&](const glm::vec3& position, const glm::vec3& color) {
             if (activeLights >= maxLights) return;

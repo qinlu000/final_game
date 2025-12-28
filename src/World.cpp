@@ -1,5 +1,7 @@
 #include "World.h"
+#include "GameConstants.h"
 
+#include <algorithm>
 #include <cmath>
 
 World::World() : rng(std::random_device{}()) {
@@ -81,8 +83,17 @@ int World::GetWaveIndex() const {
 void World::SpawnWave() {
     float twoPi = 6.283185f;
     std::uniform_real_distribution<float> fullAngleDist(0.0f, twoPi);
-    float baseRadius = 20.0f + waveIndex * 1.4f;
-    std::uniform_real_distribution<float> radiusDist(baseRadius, baseRadius + 10.0f);
+    float inner = 20.0f + waveIndex * 1.4f;
+    float outer = inner + 10.0f;
+    const float maxOuter = GameConstants::ArenaSpawnMaxRadius;
+    if (outer > maxOuter) {
+        float shift = outer - maxOuter;
+        outer -= shift;
+        inner -= shift;
+    }
+    inner = std::max(GameConstants::ArenaSpawnMinRadius, inner);
+    outer = std::max(inner + 2.0f, std::min(maxOuter, outer));
+    std::uniform_real_distribution<float> radiusDist(inner, outer);
 
     int count = 3 + waveIndex * 2;
     if (count > 18) count = 18;
@@ -130,8 +141,9 @@ void World::UpdatePickups(float deltaTime) {
         pickup.Object->Rotation.y += 90.0f * deltaTime;
         pickup.Object->Position.y = 0.6f + std::sin(elapsedTime * 2.0f) * 0.1f;
 
-        float dist = glm::length(pickup.Object->Position - player.Root->Position);
-        if (dist < 1.5f) {
+        glm::vec3 d = pickup.Object->Position - player.Root->Position;
+        float dist2 = glm::dot(d, d);
+        if (dist2 < (1.5f * 1.5f)) {
             switch (pickup.PickupType) {
                 case Pickup::Type::HEALTH:
                     player.Heal(25);
@@ -163,8 +175,9 @@ void World::CheckCollisions() {
     for (auto& enemy : enemies) {
         for (auto& p : enemy->Projectiles) {
             if (!p->IsActive) continue;
-            float dist = glm::length(p->Object->Position - player.Root->Position);
-            if (dist < 2.0f) {
+            glm::vec3 d = p->Object->Position - player.Root->Position;
+            float dist2 = glm::dot(d, d);
+            if (dist2 < (2.0f * 2.0f)) {
                 player.TakeDamage(static_cast<int>(std::round(p->Damage)));
                 p->IsActive = false;
             }
@@ -175,8 +188,9 @@ void World::CheckCollisions() {
         if (!p->IsActive) continue;
         for (auto& enemy : enemies) {
             if (!enemy->IsAlive) continue;
-            float dist = glm::length(p->Object->Position - enemy->Root->Position);
-            if (dist < 2.5f) {
+            glm::vec3 d = p->Object->Position - enemy->Root->Position;
+            float dist2 = glm::dot(d, d);
+            if (dist2 < (2.5f * 2.5f)) {
                 enemy->TakeDamage(p->Damage);
                 p->IsActive = false;
                 break;

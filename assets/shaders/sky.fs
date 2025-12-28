@@ -57,32 +57,39 @@ float fbm3(vec3 p) {
 }
 
 // Simple & futuristic: a hex-ring with a bright core.
-const int STAR_COUNT = 7;
+const int STAR_COUNT = 9;
 const vec2 STAR_POS[STAR_COUNT] = vec2[](
-    vec2( 0.00,  0.34), // 0: Top
-    vec2( 0.29,  0.17), // 1: Top-Right
-    vec2( 0.29, -0.17), // 2: Bottom-Right
-    vec2( 0.00, -0.34), // 3: Bottom
-    vec2(-0.29, -0.17), // 4: Bottom-Left
-    vec2(-0.29,  0.17), // 5: Top-Left
-    vec2( 0.00,  0.00)  // 6: Core
+    vec2( 0.00,  0.50), // 0: North
+    vec2( 0.50,  0.00), // 1: East
+    vec2( 0.00, -0.50), // 2: South
+    vec2(-0.50,  0.00), // 3: West
+    vec2( 0.00,  0.00), // 4: Center
+    vec2( 0.15,  0.15), // 5: NE
+    vec2( 0.15, -0.15), // 6: SE
+    vec2(-0.15, -0.15), // 7: SW
+    vec2(-0.15,  0.15)  // 8: NW
 );
 
 // Angular radii (radians) for constellation stars. Smaller = sharper.
 const float STAR_SIZE[STAR_COUNT] = float[](
-    0.0032, 0.0029, 0.0029, 0.0030, 0.0029, 0.0029, 0.0046
+    0.0035, 0.0035, 0.0035, 0.0035, // N, E, S, W
+    0.0055,                         // Center (Big)
+    0.0025, 0.0025, 0.0025, 0.0025  // Diagonals (Small)
 );
 
 // Base direction for the constellation cluster (in front of the default camera / tank heading).
 const vec3 CONSTELLATION_CENTER_DIR = normalize(vec3(0.10, 0.72, -0.68));
 
 // Scale of STAR_POS offsets; smaller = more compact (appears "farther"/smaller in view).
-const float CONSTELLATION_SPREAD = 0.30;
+const float CONSTELLATION_SPREAD = 0.45;
 
-const int STAR_LINE_COUNT = 9;
+const int STAR_LINE_COUNT = 12;
 const ivec2 STAR_LINES[STAR_LINE_COUNT] = ivec2[](
-    ivec2(0, 1), ivec2(1, 2), ivec2(2, 3), ivec2(3, 4), ivec2(4, 5), ivec2(5, 0), // Ring
-    ivec2(6, 0), ivec2(6, 2), ivec2(6, 4) // Spokes
+    ivec2(0, 4), ivec2(1, 4), ivec2(2, 4), ivec2(3, 4), // Cross
+    ivec2(0, 5), ivec2(5, 1), // NE Edge
+    ivec2(1, 6), ivec2(6, 2), // SE Edge
+    ivec2(2, 7), ivec2(7, 3), // SW Edge
+    ivec2(3, 8), ivec2(8, 0)  // NW Edge
 );
 
 const int METEOR_COUNT = 3;

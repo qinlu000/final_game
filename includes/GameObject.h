@@ -21,6 +21,7 @@ public:
     // Optional texture (shared sampler2D diffuseMap at texture unit 0)
     bool UseTexture = false;
     unsigned int Texture = 0;
+    glm::vec2 TexScale = glm::vec2(1.0f, 1.0f);
 
     // Hierarchy
     GameObject* Parent;
@@ -86,6 +87,7 @@ public:
             shader.setFloat("emissiveBoost", EmissiveBoost);
             shader.setFloat("materialSpecular", SpecularStrength);
             shader.setFloat("materialShininess", Shininess);
+            shader.setVec2("texScale", TexScale);
             shader.setBool("useTexture", UseTexture && Texture != 0);
             if (UseTexture && Texture != 0) {
                 glActiveTexture(GL_TEXTURE0);

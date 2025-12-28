@@ -52,8 +52,11 @@ uniform sampler2D dirShadowMap;
 uniform sampler2D spotShadowMap;
 uniform mat4 dirLightSpaceMatrix;
 uniform mat4 spotLightSpaceMatrix;
+uniform bool enableDirShadow;
+uniform bool enableSpotShadow;
 uniform sampler2D diffuseMap;
 uniform bool useTexture;
+uniform vec2 texScale;
 uniform float materialSpecular;
 uniform float materialShininess;
 
@@ -104,7 +107,7 @@ void main()
     }
 
     if (useTexture) {
-        vec3 texColor = texture(diffuseMap, TexCoords).rgb;
+        vec3 texColor = texture(diffuseMap, TexCoords * texScale).rgb;
         baseCol *= texColor;
     }
 
@@ -113,8 +116,11 @@ void main()
 
     // Phase 1: Directional Light + Shadow
     vec3 dirLightDir = normalize(-dirLight.direction);
-    float dirBias = max(0.0018 * (1.0 - dot(norm, dirLightDir)), 0.00035);
-    float dirShadow = SampleShadow(dirShadowMap, dirLightSpaceMatrix * vec4(FragPos, 1.0), dirBias);
+    float dirShadow = 0.0;
+    if (enableDirShadow) {
+        float dirBias = max(0.0018 * (1.0 - dot(norm, dirLightDir)), 0.00035);
+        dirShadow = SampleShadow(dirShadowMap, dirLightSpaceMatrix * vec4(FragPos, 1.0), dirBias);
+    }
     vec3 dirDiff = vec3(0.0);
     vec3 dirSpec = vec3(0.0);
     CalcDirLight(dirLight, norm, viewDir, dirShadow, materialShininess, dirDiff, dirSpec);
@@ -132,8 +138,11 @@ void main()
         
     // Phase 3: Spot Light (Flashlight) + Shadow
     vec3 spotLightDir = normalize(spotLight.position - FragPos);
-    float spotBias = max(0.0022 * (1.0 - dot(norm, spotLightDir)), 0.0006);
-    float spotShadow = SampleShadow(spotShadowMap, spotLightSpaceMatrix * vec4(FragPos, 1.0), spotBias);
+    float spotShadow = 0.0;
+    if (enableSpotShadow) {
+        float spotBias = max(0.0022 * (1.0 - dot(norm, spotLightDir)), 0.0006);
+        spotShadow = SampleShadow(spotShadowMap, spotLightSpaceMatrix * vec4(FragPos, 1.0), spotBias);
+    }
     vec3 spotDiff = vec3(0.0);
     vec3 spotSpec = vec3(0.0);
     CalcSpotLight(spotLight, norm, FragPos, viewDir, spotShadow, materialShininess, spotDiff, spotSpec);

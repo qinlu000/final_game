@@ -17,6 +17,11 @@ The `CMakeLists.txt` is configured to **automatically download** these dependenc
 *   **WASD**: Move / turn tank
 *   **IJKL**: Aim turret and barrel
 *   **SPACE**: Shoot
+*   **Arrow Keys**: Move satellite along its orbit (left/right) and adjust radius (up/down)
+*   **Q/E**: Raise/lower satellite
+*   **N/M**: Rotate satellite
+*   **Z/X**: Scale satellite
+*   **F3**: Toggle control between tank and satellite (camera switches with control; tank is invincible while controlling satellite and for 3s after switching back)
 *   **ENTER**: Start
 *   **R**: Restart after game over
 *   **Menu**: W/S or 1/2 select, ENTER confirm (on-screen text + highlight bar)

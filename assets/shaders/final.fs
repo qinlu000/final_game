@@ -6,6 +6,7 @@ in vec2 TexCoords;
 uniform sampler2D scene;
 uniform sampler2D bloomBlur;
 uniform float exposure;
+uniform float bloomStrength;
 
 void main()
 {             
@@ -14,7 +15,7 @@ void main()
     vec3 bloomColor = texture(bloomBlur, TexCoords).rgb;
     
     // Additive blending
-    hdrColor += bloomColor; 
+    hdrColor += bloomColor * bloomStrength; 
     
     // Tone mapping (exposure)
     vec3 result = vec3(1.0) - exp(-hdrColor * exposure);

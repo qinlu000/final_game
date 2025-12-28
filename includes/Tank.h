@@ -26,12 +26,16 @@ public:
     float SpeedBoostMultiplier = 1.6f;
     float ShieldTimer = 0.0f;
     float ShieldDamageFactor = 0.5f;
+    float InvincibleTimer = 0.0f;
     float RapidFireTimer = 0.0f;
     float ShotCooldownBase = 0.5f;
     float ShotCooldownMultiplier = 1.0f;
     float DamageMultiplier = 1.0f;
 
     void TakeDamage(int damage) {
+        if (InvincibleTimer > 0.0f) {
+            return;
+        }
         int applied = damage;
         if (ShieldTimer > 0.0f) {
             applied = static_cast<int>(damage * ShieldDamageFactor);
@@ -54,6 +58,12 @@ public:
     void ApplyShield(float duration, float damageFactor) {
         ShieldTimer = duration;
         ShieldDamageFactor = damageFactor;
+    }
+
+    void ApplyInvincible(float duration) {
+        if (duration > InvincibleTimer) {
+            InvincibleTimer = duration;
+        }
     }
 
     void ApplyRapidFire(float duration, float cooldownMultiplier, float damageMultiplier) {
@@ -251,9 +261,16 @@ public:
             Radar->Rotation.y += 90.0f * deltaTime; // Spin!
         }
 
+        if (InvincibleTimer > 0.0f) {
+            InvincibleTimer -= deltaTime;
+            if (InvincibleTimer < 0.0f) InvincibleTimer = 0.0f;
+        }
+
         if (HitFlashTimer > 0.0f) {
             HitFlashTimer -= deltaTime;
             Root->SetEmissiveBoostRecursive(0.8f);
+        } else if (InvincibleTimer > 0.0f) {
+            Root->SetEmissiveBoostRecursive(0.45f);
         } else if (ShieldTimer > 0.0f) {
             Root->SetEmissiveBoostRecursive(0.3f);
         } else {
@@ -395,6 +412,7 @@ public:
         Root->SetEmissiveBoostRecursive(0.0f);
         Projectiles.clear();
         ShieldTimer = 0.0f;
+        InvincibleTimer = 0.0f;
         RapidFireTimer = 0.0f;
         ShotCooldownMultiplier = 1.0f;
         DamageMultiplier = 1.0f;
